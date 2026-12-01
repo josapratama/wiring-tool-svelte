@@ -12,22 +12,6 @@
 </script>
 
 <header class="pcb-ribbon">
-  <div class="pcb-ribbon-left">
-    <!-- Back to Schematic button -->
-    <button on:click={() => dispatch('back')} class="pcb-btn pcb-btn-back" title="Kembali ke Mode Skematik Kabel">
-      <span class="pcb-icon">←</span>
-      <span class="pcb-btn-text">Skematik</span>
-    </button>
-
-    <div class="pcb-sep"></div>
-
-    <!-- Studio Badge -->
-    <div class="pcb-title-wrap">
-      <span class="pcb-title-icon">🟩</span>
-      <span class="pcb-title-text">PCB Studio</span>
-    </div>
-  </div>
-
   <!-- Active Tool Group -->
   <div class="pcb-ribbon-center">
     <div class="pcb-tool-group">
@@ -179,12 +163,6 @@
       <span>⚙</span>
       <span class="pcb-btn-text">Inspector</span>
     </button>
-
-    <!-- Export Button -->
-    <button on:click={() => dispatch('open-export')} class="pcb-btn pcb-btn-export" title="Ekspor Gerber, EasyEDA JSON, dan Masker Cetak">
-      <span>📦</span>
-      <span class="pcb-btn-text">Ekspor</span>
-    </button>
   </div>
 </header>
 
@@ -207,12 +185,6 @@
   }
   .pcb-ribbon::-webkit-scrollbar { display: none; }
 
-  .pcb-ribbon-left {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex-shrink: 0;
-  }
   .pcb-ribbon-center {
     display: flex;
     align-items: center;
@@ -229,14 +201,6 @@
     width: 1px;
     height: 20px;
     background: #1e293b;
-  }
-  .pcb-title-wrap {
-    display: flex;
-    align-items: center;
-    gap: 5px;
-    font-weight: 700;
-    font-size: 12px;
-    color: #e2e8f0;
   }
 
   .pcb-btn {
@@ -260,10 +224,6 @@
     color: #ffffff;
     border-color: #475569;
   }
-  .pcb-btn-back {
-    background: #1e293b;
-    color: #94a3b8;
-  }
   .pcb-btn-3d {
     background: #172554;
     border-color: #1d4ed8;
@@ -278,17 +238,6 @@
     background: #0284c7;
     color: #ffffff;
     border-color: #38bdf8;
-  }
-  .pcb-btn-export {
-    background: #065f46;
-    border-color: #059669;
-    color: #6ee7b7;
-    font-weight: 700;
-  }
-  .pcb-btn-export:hover {
-    background: #059669;
-    color: #ffffff;
-    box-shadow: 0 0 12px rgba(16, 185, 129, 0.4);
   }
   .pcb-btn-autoroute {
     background: #2e1065;
@@ -407,7 +356,6 @@
   @media (max-width: 1120px) {
     .pcb-ribbon { padding: 0 8px; gap: 5px; scrollbar-width: none; }
     .pcb-ribbon-center, .pcb-ribbon-right { gap: 4px; }
-    .pcb-title-text { display: none; }
     .pcb-select-label { display: none; }
     .pcb-btn { padding: 4px 8px; font-size: 11.5px; }
   }

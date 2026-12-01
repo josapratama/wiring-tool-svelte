@@ -23,33 +23,18 @@
       <button class="rdd-item" on:click={() => triggerAction('save-json')}>
         <span class="rdd-icon">💾</span> Simpan File JSON <span class="rdd-key">Ctrl+S</span>
       </button>
+      <div class="rdd-divider"></div>
       <button class="rdd-item" on:click={() => triggerAction('open-snapshots')}>
-        <span class="rdd-icon">📜</span> Riwayat Versi & Snapshot
+        <span class="rdd-icon">📜</span> Riwayat Versi &amp; Snapshot
       </button>
       <button class="rdd-item" on:click={() => triggerAction('open-diff')}>
         <span class="rdd-icon">🔍</span> Bandingkan Revisi (Diff)
       </button>
-      <button class="rdd-item" on:click={() => triggerAction('export-doc-pack')}>
-        <span class="rdd-icon">📑</span> Dokumen Fabrikasi Lengkap (PDF)
+      <button class="rdd-item" on:click={() => triggerAction('share-link')}>
+        <span class="rdd-icon">🔗</span> Salin Tautan Proyek (Share)
       </button>
-      <div class="rdd-divider"></div>
-      <button class="rdd-item" on:click={() => triggerAction('export-png')}>
-        <span class="rdd-icon">🖼</span> Ekspor Gambar (PNG)
-      </button>
-      <button class="rdd-item" on:click={() => triggerAction('export-svg')}>
-        <span class="rdd-icon">📐</span> Ekspor Vektor (SVG)
-      </button>
-      <button class="rdd-item" on:click={() => triggerAction('export-netlist')}>
-        <span class="rdd-icon">🔌</span> Ekspor Netlist (CSV)
-      </button>
-      <button class="rdd-item" on:click={() => triggerAction('markdown-guide')}>
-        <span class="rdd-icon">📝</span> Panduan Pengkabelan (Markdown)
-      </button>
-      <button class="rdd-item" on:click={() => triggerAction('open-bom')}>
-        <span class="rdd-icon">📋</span> Maker BOM & Biaya Fabrikasi
-      </button>
-      <button class="rdd-item" on:click={() => triggerAction('open-wokwi-modal')}>
-        <span class="rdd-icon">🚀</span> Wokwi Simulation JSON
+      <button class="rdd-item" on:click={() => triggerAction('print')}>
+        <span class="rdd-icon">🖨️</span> Cetak / Print PDF <span class="rdd-key">Ctrl+P</span>
       </button>
       <div class="rdd-divider"></div>
       <button class="rdd-item rdd-danger" on:click={() => triggerAction('clear-diagram')}>

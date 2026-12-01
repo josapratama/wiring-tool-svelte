@@ -29,6 +29,8 @@
     { menuAction: 'open-stats', icon: '📊', label: 'Statistik Rangkaian', sub: 'Ringkasan komponen & koneksi' },
     { menuAction: 'open-snapshots', icon: '🕒', label: 'Riwayat Versi', sub: 'Snapshot & Diff Skematik' },
     { menuAction: 'open-custom-comp', icon: '🛠️', label: 'EELib Studio', sub: 'Buat komponen kustom baru' },
+    { menuAction: 'open-help', icon: '⌨️', label: 'Pintasan Keyboard', sub: 'Daftar shortcut & bantuan' },
+    { menuAction: 'about', icon: '✨', label: 'Tentang Aplikasi', sub: 'Info versi & fitur' },
   ]
 
   function toggleRibbon(menu, event) {
@@ -80,15 +82,17 @@
 <header class="cad-header" class:light-cad-header={isLightMode}>
   <!-- Left Side: Brand Logo & Title & CAD Switcher -->
   <div class="cad-ribbon-left">
-    <!-- Toggle Left Sidebar (EELib & Design Manager) -->
-    <button
-      class="nav-toggle-btn"
-      class:btn-active={showLeftSidebar}
-      on:click={() => dispatch('toggle-left-sidebar')}
-      title="Buka/Tutup EELib & Design Manager"
-    >
-      📦 <span class="nav-toggle-lbl">EELib</span>
-    </button>
+    <!-- Toggle Left Sidebar (Schematic Mode Only) -->
+    {#if activeEditorView === 'wiring'}
+      <button
+        class="nav-toggle-btn"
+        class:btn-active={showLeftSidebar}
+        on:click={() => dispatch('toggle-left-sidebar')}
+        title="Buka/Tutup EELib & Design Manager"
+      >
+        📦 <span class="nav-toggle-lbl">EELib</span>
+      </button>
+    {/if}
 
     <div class="logo">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
@@ -143,22 +147,21 @@
       </button>
     {/if}
 
-    <!-- Ribbon Tabs Menu -->
+    <!-- Project Menu (Single source for New, Open, Save, Snapshots, Print, Share, Clear) -->
     <nav class="ribbon-menus">
-      {#each ['file', 'edit', 'place', 'view', 'design', 'help'] as menuKey}
-        <div class="menu-item-wrap">
-          <button
-            class="menu-tab-btn"
-            class:menu-open={activeRibbon === menuKey}
-            on:click={(e) => toggleRibbon(menuKey, e)}
-          >
-            {menuKey.charAt(0).toUpperCase() + menuKey.slice(1)} ▾
-          </button>
-          {#if activeRibbon === menuKey}
-            <RibbonDropdown activeMenu={menuKey} on:action={handleMenuAction} />
-          {/if}
-        </div>
-      {/each}
+      <div class="menu-item-wrap">
+        <button
+          class="menu-tab-btn"
+          class:menu-open={activeRibbon === 'file'}
+          on:click={(e) => toggleRibbon('file', e)}
+          title="Menu Proyek: Baru, Buka, Simpan, Snapshot, Share, Cetak"
+        >
+          📁 <span class="btn-text">Proyek</span> ▾
+        </button>
+        {#if activeRibbon === 'file'}
+          <RibbonDropdown activeMenu="file" on:action={handleMenuAction} />
+        {/if}
+      </div>
     </nav>
   </div>
 
@@ -215,14 +218,16 @@
       <ExportDropdown show={showExportMenu} on:action={handleExportAction} />
     </div>
 
-    <button
-      class="nav-toggle-btn"
-      on:click={() => dispatch('toggle-right-sidebar')}
-      title="Buka/Tutup Panel Properties"
-      class:btn-active={showRightSidebar}
-    >
-      ⚙️ <span class="nav-toggle-lbl">Panel</span>
-    </button>
+    {#if activeEditorView === 'wiring'}
+      <button
+        class="nav-toggle-btn"
+        on:click={() => dispatch('toggle-right-sidebar')}
+        title="Buka/Tutup Panel Properties"
+        class:btn-active={showRightSidebar}
+      >
+        ⚙️ <span class="nav-toggle-lbl">Panel</span>
+      </button>
+    {/if}
 
     {#if flashMsg}
       <span class="flash">{flashMsg}</span>
@@ -533,20 +538,21 @@
   .light-cad-header .tools-dd-sub { color: #64748b; }
 
   /* Responsive Rules */
-  @media (max-width: 1120px) {
+  @media (max-width: 1280px) {
     .shortcut-tag { display: none; }
-    .proj-name-wrap { max-width: 90px; }
-    .ribbon-menus { display: none; }
+    .proj-name-wrap { max-width: 105px; }
   }
-  @media (max-width: 820px) {
+  @media (max-width: 960px) {
     .btn-text { display: none; }
     .nav-toggle-lbl { display: none; }
     .cad-tag { display: none; }
-  }
-  @media (max-width: 600px) {
-    .cad-header { padding: 0 6px; gap: 4px; }
     .proj-name-wrap { display: none; }
+  }
+  @media (max-width: 640px) {
+    .cad-header { padding: 0 6px; gap: 4px; }
+    .cad-ribbon-left, .cad-ribbon-right { gap: 4px; }
     .cad-render-btn span { font-size: 11px; }
     .logo-text { display: none; }
+    .cad-mode-btn { padding: 3px 6px; font-size: 11px; }
   }
 </style>

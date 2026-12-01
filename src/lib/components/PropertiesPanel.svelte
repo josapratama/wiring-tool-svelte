@@ -442,8 +442,9 @@
   .pin-table th { color: #64748b; text-align: left; padding: 3px 6px; font-weight: 600; font-size: 10px; }
   .pin-table td { padding: 4px 6px; color: #cbd5e1; border-top: 1px solid #1e293b; }
 
-  .empty { text-align: center; padding: 28px 12px 16px; color: #475569; }
-  .empty p { margin-top: 10px; font-size: 12px; line-height: 1.6; color: #94a3b8; }
+  .empty { text-align: center; padding: 24px 12px 14px; color: #475569; }
+  .empty svg { width: 40px; height: 40px; margin: 0 auto; display: block; flex-shrink: 0; }
+  .empty p { margin-top: 10px; font-size: 12px; line-height: 1.5; color: #94a3b8; }
 
   .legend { padding-top: 12px; border-top: 1px solid #1e293b; margin-top: 8px; }
   .legend-title { font: 700 10px/1 sans-serif; text-transform: uppercase;

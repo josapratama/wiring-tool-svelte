@@ -157,11 +157,6 @@
         <button class="md-item" on:click={() => runMore('toggle-theme')}>
           <span>{isLightMode ? '🌙 Beralih ke Mode Gelap' : '☀️ Beralih ke Mode Terang'}</span>
         </button>
-
-        <div class="md-sep"></div>
-        <button class="md-item" on:click={() => runMore('share-link')}>
-          <span>🔗 Salin Tautan Proyek (Share)</span>
-        </button>
       </div>
     {/if}
   </div>
@@ -197,8 +192,8 @@
   .tg {
     display: flex;
     align-items: center;
-    gap: 3px;
-    padding: 0 6px;
+    gap: 2px;
+    padding: 0 5px;
     border-right: 1px solid #1e293b;
     flex-shrink: 0;
   }
@@ -208,15 +203,15 @@
     border: 1px solid transparent;
     border-radius: 6px;
     color: #94a3b8;
-    padding: 4px 8px;
+    padding: 4px 6px;
     cursor: pointer;
     font-size: 12px;
-    min-width: 28px;
-    height: 30px;
+    min-width: 26px;
+    height: 29px;
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 5px;
+    gap: 4px;
     white-space: nowrap;
     transition: all 0.14s ease;
   }
