@@ -216,7 +216,7 @@ function restore(snap) {
   multiSelection.set([]);
 }
 
-function strip(c) {
+export function strip(c) {
   const { mcuPinsData: _, ...r } = c;
   return r;
 }

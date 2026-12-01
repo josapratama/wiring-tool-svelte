@@ -5,7 +5,7 @@ import {
   components, wires, labels, selection, multiSelection,
   copperTraces, pcbVias, pcbBoardConfig, sheetConfig,
   highlightedWireIds, activeHighlightedNet,
-  pushHistory, clearHistoryStack, attach, uid, addWire,
+  pushHistory, clearHistoryStack, attach, strip, uid, addWire,
 } from "./stores.js";
 
 export function clearDiagram() {

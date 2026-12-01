@@ -147,6 +147,8 @@
     getProjectName: () => projectName,
     setProjectName: (v) => { projectName = v },
     getCanvasRef: () => canvasRef,
+    getIsLightMode: () => isLightMode,
+    openBomModal: () => { showBomModal = true },
     flash,
     showAlert
   })

@@ -566,6 +566,11 @@
         {activeLayer} {activeTraceWidth} {activeTool}
         {onBoardPointerMove} {onBoardPointerUp} {startDragComp} {handlePadClick}
         {getPadWorldPos}
+        {thermalReliefs} {teardrops}
+        {routingCurrent} {routingDrcConflict} {snappedPad}
+        {customSilkscreenTexts} {selectedTextId}
+        {pcbDimensions} {rulerStart} {rulerCurrent}
+        {activeHighlight}
       />
 
       <PcbHudOverlays

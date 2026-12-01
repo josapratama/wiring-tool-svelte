@@ -187,7 +187,7 @@
                   <span class="vr-badge badge-safe">AMAN (Kompatibel Penuh)</span>
                   <span class="vr-pair">3.3V GPIO ➔ 5V Input</span>
                 </div>
-                <p class="vr-body">Tegangan output 3.3V dianggap logika HIGH ($V_{`{IH}`} \approx 2.0\text{V}$) oleh IC TTL 5V. Dapat dihubungkan langsung tanpa komponen tambahan.</p>
+                <p class="vr-body">Tegangan output 3.3V dianggap logika HIGH (V<sub>IH</sub> ≈ 2.0 V) oleh IC TTL 5V. Dapat dihubungkan langsung tanpa komponen tambahan.</p>
               </div>
 
               <div class="voltage-rule-box vr-box-warn">
@@ -195,7 +195,7 @@
                   <span class="vr-badge badge-alert">BERBAHAYA (Perlu Pembagi Tegangan)</span>
                   <span class="vr-pair">5V Output ➔ 3.3V GPIO Input (ESP32/RP2040)</span>
                 </div>
-                <p class="vr-body">Tegangan 5V akan merusak pin internal ESP32/Pico! Gunakan pembagi tegangan <strong>Resistor $R_1 = 10\text{k}\Omega$ (ke 5V)</strong> dan <strong>$R_2 = 20\text{k}\Omega$ (ke GND)</strong> untuk menghasilkan output $3.33\text{V}$.</p>
+                <p class="vr-body">Tegangan 5V akan merusak pin internal ESP32/Pico! Gunakan pembagi tegangan <strong>Resistor R₁ = 10 kΩ (ke 5V)</strong> dan <strong>R₂ = 20 kΩ (ke GND)</strong> untuk menghasilkan output 3.33 V.</p>
               </div>
 
               <div class="voltage-rule-box vr-box-i2c">
@@ -203,7 +203,7 @@
                   <span class="vr-badge badge-i2c">BUS DUA-ARAH (I2C)</span>
                   <span class="vr-pair">I2C SDA / SCL Level Shifting</span>
                 </div>
-                <p class="vr-body">Untuk bus I2C bi-directional, gunakan modul <strong>Bi-Directional Logic Level Converter (BSS138 MOSFET)</strong> dengan resistor pull-up $4.7\text{k}\Omega$ di kedua sisi.</p>
+                <p class="vr-body">Untuk bus I2C bi-directional, gunakan modul <strong>Bi-Directional Logic Level Converter (BSS138 MOSFET)</strong> dengan resistor pull-up 4.7 kΩ di kedua sisi.</p>
               </div>
             </div>
           </div>

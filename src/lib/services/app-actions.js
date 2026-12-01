@@ -3,7 +3,7 @@ import {
   loadDiagram, getDiagram, getNetlist, getBOM,
   components as compsStore, wires as wiresStore,
   sheetConfig, pcbBoardConfig, copperTraces as tracesStore, pcbVias as viasStore,
-  addComponent, addWire, pushHistory, setActiveEditorView
+  addComponent, addWire, pushHistory, activeEditorView, setActiveEditorView
 } from '$lib/store/diagram.js'
 import {
   exportDiagramSvg, exportDiagramPng, exportNetlistCsv,
@@ -28,7 +28,7 @@ export function computeDiagramStats(cs, ws) {
   return { total: cs.length, wires: ws.length, byTheme, totalPins, connectedPins }
 }
 
-export function createAppActions({ getProjectName, setProjectName, getCanvasRef, flash, showAlert, setShowWokwi }) {
+export function createAppActions({ getProjectName, setProjectName, getCanvasRef, getIsLightMode, openBomModal, flash, showAlert, setShowWokwi }) {
   const $compsStore = () => get(compsStore)
   const $wiresStore = () => get(wiresStore)
   const $sheetConfig = () => get(sheetConfig)
@@ -117,14 +117,14 @@ export function createAppActions({ getProjectName, setProjectName, getCanvasRef,
   function exportSVG() {
     const svg = document.querySelector('.canvas-wrap svg') || document.querySelector('.pcb-svg')
     if (!svg) return
-    const file = exportDiagramSvg(svg, getProjectName(), isLightMode)
+    const file = exportDiagramSvg(svg, getProjectName(), getIsLightMode?.() ?? false)
     if (file) flash(`SVG exported (${file}) ✓`)
   }
 
   function exportPNG() {
     const svg = document.querySelector('.canvas-wrap svg') || document.querySelector('.pcb-svg')
     if (!svg) return
-    exportDiagramPng(svg, getProjectName(), isLightMode, (err, file) => {
+    exportDiagramPng(svg, getProjectName(), getIsLightMode?.() ?? false, (err, file) => {
       if (err) flash('⚠ Failed to export PNG', '#f87171')
       else flash(`PNG exported (${file}) ✓`)
     })
@@ -138,7 +138,7 @@ export function createAppActions({ getProjectName, setProjectName, getCanvasRef,
   }
 
   function exportBOM() {
-    showBomModal = true
+    openBomModal?.()
     flash('📋 Membuka Maker BOM Studio & Cost Estimator...')
   }
 
@@ -159,7 +159,7 @@ export function createAppActions({ getProjectName, setProjectName, getCanvasRef,
   }
 
   function triggerPcbExport() {
-    if ($activeEditorView !== 'pcb') setActiveEditorView('pcb')
+    if (get(activeEditorView) !== 'pcb') setActiveEditorView('pcb')
     setTimeout(() => {
       const pcbExportBtn = document.querySelector('.pcb-btn-export')
       if (pcbExportBtn) pcbExportBtn.click()
@@ -167,7 +167,7 @@ export function createAppActions({ getProjectName, setProjectName, getCanvasRef,
   }
 
   function triggerPcbInspector() {
-    if ($activeEditorView !== 'pcb') setActiveEditorView('pcb')
+    if (get(activeEditorView) !== 'pcb') setActiveEditorView('pcb')
     setTimeout(() => {
       const inspectorBtn = document.querySelector('.pcb-btn-inspector')
       if (inspectorBtn) inspectorBtn.click()
@@ -175,7 +175,7 @@ export function createAppActions({ getProjectName, setProjectName, getCanvasRef,
   }
 
   function triggerPcbEtch() {
-    if ($activeEditorView !== 'pcb') setActiveEditorView('pcb')
+    if (get(activeEditorView) !== 'pcb') setActiveEditorView('pcb')
     setTimeout(() => {
       const etchBtn = document.querySelector('.pcb-btn-etch')
       if (etchBtn) etchBtn.click()

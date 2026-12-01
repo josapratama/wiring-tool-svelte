@@ -10,24 +10,8 @@ import { getFootprintForComponent } from '$lib/engine/pcb-engine.js'
     purple:{ name: 'Deep Violet CAD', hex: 0x581c87, specular: 0xc084fc, roughness: 0.35 }
   }
 
-  // ── Camera Orbit State ────────────────────────────────────────────────────
-  let isDragging = false
-  let isPanning = false
-  let prevMouseX = 0
-  let prevMouseY = 0
-  let spherical = { radius: 180, theta: Math.PI / 4, phi: Math.PI / 3 }
-  let target = new THREE.Vector3(0, 0, 0)
-
-  // ── Component Dimensions & Materials ──────────────────────────────────────
-  let boardWidth = $pcbBoardConfig.widthMm || 100
-  let boardHeight = $pcbBoardConfig.heightMm || 80
-  let boardThickness = $pcbBoardConfig.thicknessMm || 1.6
-
-  // ── Materials Cache ───────────────────────────────────────────────────────
-  let materials = {}
-
-export function createPcb3dMaterials(soldermaskColor) {
-  Object.assign(materials, {
+export function createPcb3dMaterials(soldermaskColor, isWireframe = false) {
+  const materials = {
       fr4Core: new THREE.MeshStandardMaterial({
         color: 0x3f3f26,
         roughness: 0.8,
@@ -106,7 +90,7 @@ export function createPcb3dMaterials(soldermaskColor) {
         roughness: 0.2,
         metalness: 0.85
       })
-    })
+  }
   return materials
 }
 
@@ -123,7 +107,7 @@ export function populatePcb3dBoardDetails({
     const halfH = boardHeight / 2
     const t = boardThickness
 
-    const traces = $copperTraces || []
+    const traces = $tracesStore || []
 
     for (const tr of traces) {
       const x1 = tr.x1 - halfW
@@ -157,7 +141,7 @@ export function populatePcb3dBoardDetails({
     const halfW = boardWidth / 2
     const halfH = boardHeight / 2
     const t = boardThickness
-    const vias = $pcbVias || []
+    const vias = $viasStore || []
 
     for (const v of vias) {
       const vx = v.xMm - halfW

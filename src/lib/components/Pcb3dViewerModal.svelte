@@ -65,7 +65,17 @@
 
   // ── Colorway Palette Definitions ──────────────────────────────────────────
   import { SOLDERMASK_PALETTES, createPcb3dMaterials, populatePcb3dBoardDetails } from '$lib/engine/pcb/viewer3d-builders.js'
-  function initMaterials() { materials = createPcb3dMaterials(soldermaskColor) }
+  let isDragging = false
+  let isPanning = false
+  let prevMouseX = 0
+  let prevMouseY = 0
+  let spherical = { radius: 180, theta: Math.PI / 4, phi: Math.PI / 3 }
+  let target = new THREE.Vector3(0, 0, 0)
+  $: boardWidth = $pcbBoardConfig.widthMm || 100
+  $: boardHeight = $pcbBoardConfig.heightMm || 80
+  $: boardThickness = $pcbBoardConfig.thicknessMm || 1.6
+  let materials = {}
+  function initMaterials() { materials = createPcb3dMaterials(soldermaskColor, isWireframe) }
   function initScene() {
     if (!canvasContainer) return
 
@@ -184,22 +194,19 @@
     rootGroup.add(topTracesGroup)
     rootGroup.add(bottomTracesGroup)
 
-    buildCopperTraces()
-
     // 3. Through-Hole Vias Group
     viasGroup = new THREE.Group()
     rootGroup.add(viasGroup)
-    buildVias()
 
     // 4. Electronic 3D Components Group
     componentsGroup = new THREE.Group()
     rootGroup.add(componentsGroup)
-    buildComponents()
 
     // 5. Silkscreen Markings Group
     silkscreenGroup = new THREE.Group()
     rootGroup.add(silkscreenGroup)
-    buildSilkscreen()
+
+    buildBoardDetails()
 
     applyLayerVisibility()
   }

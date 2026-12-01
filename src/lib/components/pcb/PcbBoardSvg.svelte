@@ -1,6 +1,6 @@
 <script>
   import { getFootprintForComponent, generateCopperPourSvgPath, generatePcbTeardrops, generateThermalReliefs } from '$lib/engine/pcb-engine.js'
-  import { activeHighlightedNet } from '$lib/store/diagram.js'
+  import { activeHighlightedNet, clearDrcHighlight } from '$lib/store/diagram.js'
 
   export let gridStepMm = 2.54
   export let zoom = 4.5
@@ -30,6 +30,17 @@
   export let startDragComp = () => {}
   export let handlePadClick = () => {}
   export let getPadWorldPos = () => ({ x: 0, y: 0 })
+  export let thermalReliefs = []
+  export let teardrops = []
+  export let routingCurrent = null
+  export let routingDrcConflict = null
+  export let snappedPad = null
+  export let customSilkscreenTexts = []
+  export let selectedTextId = null
+  export let pcbDimensions = []
+  export let rulerStart = null
+  export let rulerCurrent = null
+  export let activeHighlight = null
 </script>
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->

@@ -127,8 +127,20 @@
     return AUTO_LABELS[fromPin] ?? AUTO_LABELS[toPin] ?? fromPin ?? ''
   }
 
-  // ── Pan (Bug Fix #6: early return prevents selection) ──
+  // ── Pan & Selection / Hover / Context Menu State ──
   let panning = false, panStart = null
+  let selBox = null
+  $: selRect = selBox
+    ? {
+        x: Math.min(selBox.sx, selBox.ex),
+        y: Math.min(selBox.sy, selBox.ey),
+        w: Math.abs(selBox.ex - selBox.sx),
+        h: Math.abs(selBox.ey - selBox.sy)
+      }
+    : null
+  let probeHover = null
+  let pinHoverHud = null
+  let ctxMenu = null
 
   const { onMouseDown, onPinClick, onSelectNode, onNodeDragStart, onNodeDragged } = createCanvasEventHandlers({
     getState: () => ({ vx, vy, vscale, wireStart, snapTarget, wireColor, svgEl }),
