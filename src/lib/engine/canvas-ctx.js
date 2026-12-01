@@ -66,7 +66,7 @@ export function executeCanvasCtxAction(action, saved, helpers) {
 }
 export function handleCanvasKeyDown(e, helpers) {
     if (e.target.tagName === 'INPUT' || e.target.contentEditable === 'true') return
-    if (e.key === 'Escape') { wireStart = null; snapTarget = null; selection.set(null); multiSelection.set([]) }
+    if (e.key === 'Escape') { helpers.cancelWire?.(); selection.set(null); multiSelection.set([]) }
 
     // Feature 9: arrow nudge
     const NUDGE = e.shiftKey ? 5 : 20
@@ -77,7 +77,8 @@ export function handleCanvasKeyDown(e, helpers) {
       // BUG FIX: build a unified set to avoid double-moving a component
       // that is both in get(selection) and get(multiSelection)
       const toMove = new Set()
-      if ($selection?.type === 'component') toMove.add($selection.id)
+      const curSel = get(selection)
+      if (curSel?.type === 'component') toMove.add(curSel.id)
       get(multiSelection).forEach(s => { if (s.type === 'component') toMove.add(s.id) })
       toMove.forEach(id => {
         const c = get(components).find(c => c.instanceId === id)
@@ -85,39 +86,4 @@ export function handleCanvasKeyDown(e, helpers) {
       })
     }
   }
-
-  onMount(() => {
-    // bind:this is guaranteed set before onMount in Svelte 5 legacy mode.
-    // We still guard with a check just in case.
-    if (!containerEl) {
-      console.error('[Canvas] containerEl not ready in onMount')
-      return
-    }
-
-    containerEl.addEventListener('wheel',       onWheel,            { passive: false })
-    containerEl.addEventListener('mousedown',   onMouseDown,        { passive: false })
-    containerEl.addEventListener('mousemove',   onMouseMove,        { passive: true  })
-    containerEl.addEventListener('mouseup',     onMouseUp,          { passive: true  })
-    containerEl.addEventListener('contextmenu', onCanvasContextMenu)
-    containerEl.addEventListener('dragover',    onDragOver)
-    containerEl.addEventListener('drop',        onDrop)
-
-    setTimeout(fitView, 150)
-
-    // Svelte calls the returned function on component destroy
-    return () => {
-      containerEl.removeEventListener('wheel',       onWheel)
-      containerEl.removeEventListener('mousedown',   onMouseDown)
-      containerEl.removeEventListener('mousemove',   onMouseMove)
-      containerEl.removeEventListener('mouseup',     onMouseUp)
-      containerEl.removeEventListener('contextmenu', onCanvasContextMenu)
-      containerEl.removeEventListener('dragover',    onDragOver)
-      containerEl.removeEventListener('drop',        onDrop)
-    }
-  })
-  // ── Touch Gestures (Mobile/Tablet Pan & Pinch-Zoom) ─────────
-  let touchPanStart = null
-  let touchStartDist = 0
-  let touchStartScale = 1
-  let touchStartCenter = { x: 0, y: 0 }
 

@@ -506,6 +506,32 @@
   $: svgVx     = isFinite(vx)     ? vx     : 0
   $: svgVy     = isFinite(vy)     ? vy     : 0
   $: svgVscale = isFinite(vscale) && vscale > 0 ? vscale : 1
+
+  onMount(() => {
+    if (!containerEl) {
+      console.error('[Canvas] containerEl not ready in onMount')
+      return
+    }
+    containerEl.addEventListener('wheel',       onWheel,            { passive: false })
+    containerEl.addEventListener('mousedown',   onMouseDown,        { passive: false })
+    containerEl.addEventListener('mousemove',   onMouseMove,        { passive: true  })
+    containerEl.addEventListener('mouseup',     onMouseUp,          { passive: true  })
+    containerEl.addEventListener('contextmenu', onCanvasContextMenu)
+    containerEl.addEventListener('dragover',    onDragOver)
+    containerEl.addEventListener('drop',        onDrop)
+
+    setTimeout(fitView, 150)
+
+    return () => {
+      containerEl.removeEventListener('wheel',       onWheel)
+      containerEl.removeEventListener('mousedown',   onMouseDown)
+      containerEl.removeEventListener('mousemove',   onMouseMove)
+      containerEl.removeEventListener('mouseup',     onMouseUp)
+      containerEl.removeEventListener('contextmenu', onCanvasContextMenu)
+      containerEl.removeEventListener('dragover',    onDragOver)
+      containerEl.removeEventListener('drop',        onDrop)
+    }
+  })
 </script>
 
 <!-- Svelte 5: onkeydown / onmouseup (no colon) -->
