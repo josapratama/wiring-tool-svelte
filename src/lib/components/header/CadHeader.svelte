@@ -414,12 +414,6 @@
   .badge-erc-warn { background: rgba(245, 158, 11, 0.2); color: #fbbf24; border: 1px solid #f59e0b; }
   .badge-erc-ok { background: rgba(74, 222, 128, 0.15); color: #4ade80; border: 1px solid #4ade80; }
 
-  .btn-sim { background: #0e3a53; color: #38bdf8; border: 1px solid #0284c7; }
-  .btn-sim:hover { background: #0284c7; color: #fff; box-shadow: 0 0 12px rgba(56, 189, 248, 0.4); }
-  .btn-calc { background: #3b0764; color: #c084fc; border: 1px solid #7e22ce; }
-  .btn-calc:hover { background: #6b21a8; color: #fff; box-shadow: 0 0 12px rgba(192, 132, 252, 0.4); }
-  .btn-pinout { background: #064e3b; color: #6ee7b7; border: 1px solid #059669; }
-  .btn-pinout:hover { background: #059669; color: #fff; box-shadow: 0 0 12px rgba(110, 231, 183, 0.4); }
   .flash { font-size: 11.5px; color: #4ade80; font-weight: 600; white-space: nowrap; }
 
   .dropdown-wrap { position: relative; }
