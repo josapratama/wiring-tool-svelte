@@ -1,5 +1,6 @@
 <script>
   import { createEventDispatcher } from 'svelte'
+  import { historyMeta, jumpToHistorySteps } from '$lib/store/diagram.js'
   import WireColorPicker from './WireColorPicker.svelte'
 
   export let curTool = 'select'
@@ -13,6 +14,7 @@
   const dispatch = createEventDispatcher()
 
   let showMoreMenu = false
+  let showHistoryMenu = false
 
   const TOOLS = [
     { id: 'select', label: 'Select', icon: '⬚', title: 'Pilih & Geser Komponen (V / Esc)' },
@@ -23,6 +25,13 @@
   function toggleMore(e) {
     e.stopPropagation()
     showMoreMenu = !showMoreMenu
+    showHistoryMenu = false
+  }
+
+  function toggleHistory(e) {
+    e.stopPropagation()
+    showHistoryMenu = !showHistoryMenu
+    showMoreMenu = false
   }
 
   function runMore(eventName) {
@@ -31,7 +40,7 @@
   }
 </script>
 
-<svelte:window on:click={() => (showMoreMenu = false)} />
+<svelte:window on:click={() => { showMoreMenu = false; showHistoryMenu = false }} />
 
 <div class="toolbar cad-action-strip" class:light-toolbar={isLightMode}>
   <div class="toolbar-scroll">
@@ -114,8 +123,35 @@
     </div>
   </div>
 
-  <!-- Secondary / Rarely-Used Tools Menu (Always Unclipped) -->
+  <!-- Secondary / Rarely-Used Tools Menu & History Jump (Always Unclipped) -->
   <div class="more-wrap">
+    <button
+      class="tbtn"
+      class:active={showHistoryMenu}
+      on:click={toggleHistory}
+      title="Riwayat Undo Cepat ({$historyMeta.undoCount} langkah)"
+      disabled={$historyMeta.undoCount === 0}
+    >
+      <span>🕒</span>
+    </button>
+
+    {#if showHistoryMenu}
+      <!-- svelte-ignore a11y-click-events-have-key-events a11y-no-static-element-interactions -->
+      <div class="more-dropdown" style="right: 88px;" on:click|stopPropagation>
+        <div class="md-section">Lompat Riwayat Undo ({$historyMeta.undoCount})</div>
+        {#if $historyMeta.items.length === 0}
+          <div class="md-section" style="text-transform:none;font-weight:400;">Belum ada riwayat perubahan.</div>
+        {:else}
+          {#each $historyMeta.items as item}
+            <button class="md-item" on:click={() => { jumpToHistorySteps(item.stepsBack); showHistoryMenu = false }}>
+              <span>↩ {item.label}</span>
+              <kbd>-{item.stepsBack}</kbd>
+            </button>
+          {/each}
+        {/if}
+      </div>
+    {/if}
+
     <button
       class="tbtn more-btn"
       class:active={showMoreMenu}
@@ -255,6 +291,9 @@
 
   .more-wrap {
     position: relative;
+    display: flex;
+    align-items: center;
+    gap: 4px;
     flex-shrink: 0;
     padding-left: 6px;
     border-left: 1px solid #1e293b;

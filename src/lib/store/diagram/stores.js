@@ -172,6 +172,16 @@ export function updateSheetConfig(patch) {
 // ── History ───────────────────────────────────────────────
 const undoStack = [];
 const redoStack = [];
+const undoLabels = [];
+export const historyMeta = writable({ undoCount: 0, redoCount: 0, items: [] });
+
+function syncHistoryMeta() {
+  historyMeta.set({
+    undoCount: undoStack.length,
+    redoCount: redoStack.length,
+    items: undoLabels.slice(-10).reverse().map((lbl, idx) => ({ label: lbl, stepsBack: idx + 1 }))
+  });
+}
 
 function snapshot() {
   return JSON.stringify({
@@ -187,24 +197,40 @@ function snapshot() {
 export function clearHistoryStack() {
   undoStack.length = 0;
   redoStack.length = 0;
+  undoLabels.length = 0;
+  syncHistoryMeta();
 }
 
-export function pushHistory() {
+export function pushHistory(actionLabel = "Perubahan Skematik") {
   undoStack.push(snapshot());
+  undoLabels.push(`${actionLabel} (${get(components).length} komp, ${get(wires).length} kabel)`);
   redoStack.length = 0;
-  if (undoStack.length > 80) undoStack.shift();
+  if (undoStack.length > 80) {
+    undoStack.shift();
+    undoLabels.shift();
+  }
+  syncHistoryMeta();
 }
 
 export function undo() {
   if (!undoStack.length) return;
   redoStack.push(snapshot());
+  undoLabels.pop();
   restore(JSON.parse(undoStack.pop()));
+  syncHistoryMeta();
 }
 
 export function redo() {
   if (!redoStack.length) return;
   undoStack.push(snapshot());
+  undoLabels.push("Redo");
   restore(JSON.parse(redoStack.pop()));
+  syncHistoryMeta();
+}
+
+export function jumpToHistorySteps(stepsBack = 1) {
+  const n = Math.min(Math.max(1, stepsBack), undoStack.length);
+  for (let i = 0; i < n; i++) undo();
 }
 
 function restore(snap) {

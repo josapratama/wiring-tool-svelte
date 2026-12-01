@@ -239,9 +239,8 @@
         class="waypoint-handle"
         role="button"
         tabindex="0"
-        title="Geser tekukan kabel (drag waypoint)"
         on:mousedown={(e) => startWaypointDrag(wire, e)}
-      />
+      ><title>Geser tekukan kabel (drag waypoint)</title></circle>
     {/if}
   </g>
 {/each}

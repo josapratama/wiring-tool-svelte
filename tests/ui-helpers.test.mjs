@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { get } from 'svelte/store'
-import { computeProbeHover, computeHighlightedWires, computeRubberBandSelection } from '../src/lib/engine/canvas-probes.js'
-import { pcbModalRequest, autoSaveStatus } from '../src/lib/store/diagram.js'
+import { computeProbeHover, computeHighlightedWires, computeRubberBandSelection, parseResistanceOhms } from '../src/lib/engine/canvas-probes.js'
+import { pcbModalRequest, autoSaveStatus, sheets, activeSheetId, addSheet, switchSheet, renameSheet, deleteSheet, pushHistory, jumpToHistorySteps, clearHistoryStack, historyMeta } from '../src/lib/store/diagram.js'
 
 test('computeProbeHover reports power rails, GND, and passive drop voltages', () => {
   const comps = [
@@ -20,7 +20,7 @@ test('computeProbeHover reports power rails, GND, and passive drop voltages', ()
   assert.equal(gndProbe?.voltage, '0.00 V')
 
   const ledProbe = computeProbeHover(evt, { x: 500, y: 140 }, comps, wires)
-  assert.equal(ledProbe?.voltage, '~2.10 V (Drop)')
+  assert.equal(ledProbe?.voltage, '~2.10 V (Vf)')
   assert.match(ledProbe?.state ?? '', /CONDUCTING/)
 })
 
@@ -61,4 +61,30 @@ test('pcbModalRequest and autoSaveStatus stores update cleanly', () => {
   assert.equal(get(autoSaveStatus), 'saving')
   autoSaveStatus.set('saved')
   assert.equal(get(autoSaveStatus), 'saved')
+})
+
+test('parseResistanceOhms parses ohm, k, and M suffixes', () => {
+  assert.equal(parseResistanceOhms('220'), 220)
+  assert.equal(parseResistanceOhms('4.7k'), 4700)
+  assert.equal(parseResistanceOhms('1M'), 1000000)
+})
+
+test('history jump and multi-sheet switching work cleanly', () => {
+  clearHistoryStack()
+  pushHistory('Step 1')
+  pushHistory('Step 2')
+  assert.equal(get(historyMeta).undoCount, 2)
+  jumpToHistorySteps(2)
+  assert.equal(get(historyMeta).undoCount, 0)
+
+  const initialId = get(activeSheetId)
+  const s2 = addSheet('Power Stage')
+  assert.equal(get(sheets).length, 2)
+  assert.equal(get(activeSheetId), s2)
+  renameSheet(s2, 'Power Supply')
+  assert.equal(get(sheets).find(s => s.id === s2)?.name, 'Power Supply')
+  switchSheet(initialId)
+  assert.equal(get(activeSheetId), initialId)
+  deleteSheet(s2)
+  assert.equal(get(sheets).length, 1)
 })

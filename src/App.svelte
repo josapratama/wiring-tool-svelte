@@ -2,6 +2,7 @@
   import '$lib/styles/app-shell.css'
   import CadHeader       from '$lib/components/header/CadHeader.svelte'
   import SchematicToolbar from '$lib/components/toolbar/SchematicToolbar.svelte'
+  import SheetTabs       from '$lib/components/toolbar/SheetTabs.svelte'
   import Canvas          from '$lib/components/Canvas.svelte'
   import Sidebar         from '$lib/components/Sidebar.svelte'
   import PropertiesPanel from '$lib/components/PropertiesPanel.svelte'
@@ -500,6 +501,7 @@
         {/await}
       {:else}
         <Canvas bind:api={canvasRef} {isLightMode} {projectName}/>
+        <SheetTabs {isLightMode} />
       {/if}
     </div>
 

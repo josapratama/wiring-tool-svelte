@@ -1,0 +1,80 @@
+import { writable, get } from "svelte/store";
+import {
+  components, wires, labels, selection, multiSelection,
+  attach, strip, clearHistoryStack
+} from "./stores.js";
+
+export const sheets = writable([
+  { id: "sheet-1", name: "Sheet 1 (Utama)", components: [], wires: [], labels: [] }
+]);
+export const activeSheetId = writable("sheet-1");
+
+function saveCurrentToActiveSheet() {
+  const curId = get(activeSheetId);
+  const curComps = get(components).map(strip);
+  const curWires = get(wires);
+  const curLabels = get(labels);
+  sheets.update((list) =>
+    list.map((s) =>
+      s.id === curId
+        ? { ...s, components: curComps, wires: curWires, labels: curLabels }
+        : s
+    )
+  );
+}
+
+export function switchSheet(targetId) {
+  const curId = get(activeSheetId);
+  if (curId === targetId) return;
+  saveCurrentToActiveSheet();
+  const target = get(sheets).find((s) => s.id === targetId);
+  if (!target) return;
+  activeSheetId.set(targetId);
+  clearHistoryStack();
+  components.set((target.components ?? []).map(attach));
+  wires.set(target.wires ?? []);
+  labels.set(target.labels ?? []);
+  selection.set(null);
+  multiSelection.set([]);
+}
+
+export function addSheet(name) {
+  saveCurrentToActiveSheet();
+  const list = get(sheets);
+  const newId = `sheet-${Date.now()}`;
+  const sheetName = name || `Sheet ${list.length + 1}`;
+  sheets.set([...list, { id: newId, name: sheetName, components: [], wires: [], labels: [] }]);
+  activeSheetId.set(newId);
+  clearHistoryStack();
+  components.set([]);
+  wires.set([]);
+  labels.set([]);
+  selection.set(null);
+  multiSelection.set([]);
+  return newId;
+}
+
+export function renameSheet(id, newName) {
+  const trimmed = String(newName ?? "").trim();
+  if (!trimmed) return;
+  sheets.update((list) => list.map((s) => (s.id === id ? { ...s, name: trimmed } : s)));
+}
+
+export function deleteSheet(id) {
+  const list = get(sheets);
+  if (list.length <= 1) return;
+  const idx = list.findIndex((s) => s.id === id);
+  if (idx === -1) return;
+  const remaining = list.filter((s) => s.id !== id);
+  if (get(activeSheetId) === id) {
+    const next = remaining[Math.max(0, idx - 1)];
+    activeSheetId.set(next.id);
+    clearHistoryStack();
+    components.set((next.components ?? []).map(attach));
+    wires.set(next.wires ?? []);
+    labels.set(next.labels ?? []);
+    selection.set(null);
+    multiSelection.set([]);
+  }
+  sheets.set(remaining);
+}

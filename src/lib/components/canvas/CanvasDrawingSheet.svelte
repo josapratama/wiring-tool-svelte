@@ -32,7 +32,8 @@
 
     <!-- svelte-ignore a11y-click-events-have-key-events a11y-interactive-supports-focus -->
     <g transform="translate({tbX}, {tbY})" pointer-events="all" style="cursor: pointer;"
-      role="button" tabindex="0" on:click={editSheetTitle} on:keydown={(e) => (e.key === 'Enter' || e.key === ' ') && editSheetTitle()} title="Klik untuk edit Title Block skematik">
+      role="button" tabindex="0" on:click={editSheetTitle} on:keydown={(e) => (e.key === 'Enter' || e.key === ' ') && editSheetTitle()}>
+      <title>Klik untuk edit Title Block skematik</title>
       <rect width="420" height="150" fill={isLightMode ? "#ffffff" : "#0f172a"}
         stroke={isLightMode ? "#ef4444" : "#dc2626"} stroke-width="1.8"/>
       <line x1="0" y1="36" x2="420" y2="36" stroke={isLightMode ? "#ef4444" : "#dc2626"} stroke-width="1"/>

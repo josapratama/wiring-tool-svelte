@@ -35,6 +35,39 @@ function findCompPin(comp, pinId) {
   return mcu.find(x => x.id === pinId) ?? { id: pinId, label: pinId, type: 'digital' }
 }
 
+export function parseResistanceOhms(val) {
+  if (typeof val === 'number' && isFinite(val)) return val
+  const s = String(val ?? '').trim().toUpperCase().replace(/Ω|OHM/g, '')
+  const m = s.match(/^([0-9]+(?:\.[0-9]+)?)\s*([KM]?)/)
+  if (!m) return null
+  const num = parseFloat(m[1])
+  if (m[2] === 'K') return num * 1000
+  if (m[2] === 'M') return num * 1e6
+  return num
+}
+
+function getRailVoltageFromComp(comp, pinLabel = '') {
+  const id = (comp?.id || '').toLowerCase()
+  const lbl = String(pinLabel || comp?.label || '').toUpperCase()
+  if (id === 'gnd-flag' || lbl === 'GND') return 0
+  if (id === 'v12-flag' || lbl.includes('12V')) return 12
+  if (id === 'vcc-flag' || lbl === 'VCC' || lbl.includes('5V')) return 5
+  if (id === 'v33-flag' || lbl.includes('3V3') || lbl.includes('3.3V')) return 3.3
+  return null
+}
+
+function getConnectedEndpoints(compId, pinId, components, wires) {
+  const res = []
+  for (const wr of wires) {
+    if (wr.fromComp === compId && wr.fromPin === pinId) {
+      res.push({ comp: components.find(c => c.instanceId === wr.toComp), pinId: wr.toPin, wire: wr })
+    } else if (wr.toComp === compId && wr.toPin === pinId) {
+      res.push({ comp: components.find(c => c.instanceId === wr.fromComp), pinId: wr.fromPin, wire: wr })
+    }
+  }
+  return res
+}
+
 export function computeProbeHover(e, w, components, wires = []) {
   const near = nearestPin(components, w.x, w.y, 22)
   if (!near) return null
@@ -49,19 +82,48 @@ export function computeProbeHover(e, w, components, wires = []) {
   const netNames = connected.map(wr => (wr.label || '').toUpperCase())
   const isResOrLed = /resistor|led/i.test(near.comp?.id || '')
 
+  // Check connected endpoints for DC divider or LED series current
+  const neighbors = getConnectedEndpoints(near.comp?.instanceId, near.pinId, components, wires)
+  let railV = getRailVoltageFromComp(near.comp, pinLabel)
+  if (railV === null) {
+    for (const nb of neighbors) {
+      const nbPin = findCompPin(nb.comp, nb.pinId)
+      const v = getRailVoltageFromComp(nb.comp, nbPin?.label || nb.pinId)
+      if (v !== null) { railV = v; break }
+    }
+  }
+
   let vText = '3.30 V'
   let sType = 'Digital GPIO Bus'
   let sState = 'HIGH (Logic 1)'
-  if (pinType === 'gnd' || pinLabel.toUpperCase() === 'GND' || netNames.some(n => n === 'GND')) {
+  if (isResOrLed) {
+    const supplyV = railV && railV > 0 ? railV : 5.0
+    const resNeighbors = [near.comp, ...neighbors.map(n => n.comp)].filter(c => c && /resistor/i.test(c.id || ''))
+    if (resNeighbors.length >= 2) {
+      const r1 = parseResistanceOhms(resNeighbors[0].value || resNeighbors[0].ohms) || 10000
+      const r2 = parseResistanceOhms(resNeighbors[1].value || resNeighbors[1].ohms) || 10000
+      const vOut = (supplyV * r2) / (r1 + r2)
+      vText = `${vOut.toFixed(2)} V (Div)`
+      sType = 'Voltage Divider Node'
+      sState = `R1=${r1}Ω / R2=${r2}Ω`
+    } else if (/led/i.test(near.comp?.id || '') || neighbors.some(n => /led/i.test(n.comp?.id || ''))) {
+      const res = resNeighbors[0]
+      const rOhms = res ? (parseResistanceOhms(res.value || res.ohms) || 220) : 220
+      const iMa = (Math.max(0, supplyV - 2.1) / rOhms) * 1000
+      vText = '~2.10 V (Vf)'
+      sType = 'Series LED Load'
+      sState = connected.length ? `CONDUCTING (~${iMa.toFixed(1)} mA)` : 'FLOATING'
+    } else {
+      vText = '~2.10 V (Drop)'; sType = 'Passive / Load Node'; sState = connected.length ? 'CONDUCTING (~10–15 mA)' : 'FLOATING'
+    }
+  } else if (railV === 0 || pinType === 'gnd' || pinLabel.toUpperCase() === 'GND' || netNames.some(n => n === 'GND')) {
     vText = '0.00 V'; sType = 'Ground Reference Rail'; sState = 'LOW (0V GND)'
-  } else if (pinLabel.includes('12V') || near.comp?.id === 'v12-flag' || netNames.some(n => n.includes('12V'))) {
+  } else if (railV === 12 || pinLabel.includes('12V') || netNames.some(n => n.includes('12V'))) {
     vText = '+12.00 V'; sType = 'Main VMAIN Power Rail'; sState = 'ACTIVE (+12V)'
-  } else if (pinLabel.includes('5V') || near.comp?.id === 'vcc-flag' || netNames.some(n => n.includes('5V') || n === 'VCC')) {
+  } else if (railV === 5 || pinLabel.includes('5V') || netNames.some(n => n.includes('5V') || n === 'VCC')) {
     vText = '+5.00 V'; sType = 'VCC Power Rail'; sState = 'ACTIVE (+5V)'
-  } else if (pinLabel.includes('3V3') || near.comp?.id === 'v33-flag' || netNames.some(n => n.includes('3V3') || n.includes('3.3V'))) {
+  } else if (railV === 3.3 || pinLabel.includes('3V3') || netNames.some(n => n.includes('3V3') || n.includes('3.3V'))) {
     vText = '+3.30 V'; sType = 'Core VDD Power Rail'; sState = 'ACTIVE (+3.3V)'
-  } else if (isResOrLed) {
-    vText = '~2.10 V (Drop)'; sType = 'Passive / Load Node'; sState = connected.length ? 'CONDUCTING (~10–15 mA)' : 'FLOATING'
   } else if (pinType === 'analog') {
     vText = '1.65 V'; sType = 'ADC Analog Channel'; sState = 'DYNAMIC SIGNAL'
   } else if (pinType === 'i2c') {
