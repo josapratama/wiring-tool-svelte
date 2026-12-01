@@ -10,8 +10,13 @@
   import { onMount } from 'svelte'
   import CompNode    from './CompNode.svelte'
   import WireLayer   from './WireLayer.svelte'
-  import Minimap     from './Minimap.svelte'
-  import ContextMenu from './ContextMenu.svelte'
+  import CanvasSvgDefs from './canvas/CanvasSvgDefs.svelte'
+  import CanvasDrawingSheet from './canvas/CanvasDrawingSheet.svelte'
+  import { computeRubberBandSelection, computeProbeHover, computePinHoverHud } from '$lib/engine/canvas-probes.js'
+  import CanvasStatusOverlays from './canvas/CanvasStatusOverlays.svelte'
+  import { executeCanvasCtxAction, handleCanvasKeyDown } from '$lib/engine/canvas-ctx.js'
+  import { computeBoundsViewport, editSheetTitlePrompt, createTouchHandlers, quickPlaceCanvasComp, panToCanvasComp } from '$lib/engine/canvas-viewport.js'
+  import { createCanvasEventHandlers } from '$lib/engine/canvas-events.js'
 
   import {
     components, wires, labels, selection, multiSelection, activeTool,
@@ -52,25 +57,12 @@
   }
 
   function panToComponent(instanceId) {
-    const comp = $components.find(c => c.instanceId === instanceId)
-    if (!comp || !containerEl) return
-    selection.set({ id: comp.instanceId, type: 'component' })
-    multiSelection.set([{ id: comp.instanceId, type: 'component' }])
-    const cw = containerEl.offsetWidth || canvasW
-    const ch = containerEl.offsetHeight || canvasH
-    const targetX = cw / 2 - (comp.x + comp.width / 2) * vscale
-    const targetY = ch / 2 - (comp.y + comp.height / 2) * vscale
-    setViewport(targetX, targetY, vscale)
+    if (!containerEl) return
+    panToCanvasComp($components.find(c => c.instanceId === instanceId), containerEl.offsetWidth || canvasW, containerEl.offsetHeight || canvasH, vscale, setViewport)
   }
 
   function quickPlaceComponent(compId) {
-    const center = getViewCenter()
-    const c = addComponent({ id: compId, x: snap(center.x - 35), y: snap(center.y - 30) })
-    selection.set({ id: c.instanceId, type: 'component' })
-    multiSelection.set([{ id: c.instanceId, type: 'component' }])
-    pushHistory()
-    flashStatus(`Part ${c.name || c.id} placed ✓`)
-    return c
+    return quickPlaceCanvasComp(compId, getViewCenter(), flashStatus)
   }
 
   // ── Viewport ──────────────────────────────────────────
@@ -138,213 +130,45 @@
   // ── Pan (Bug Fix #6: early return prevents selection) ──
   let panning = false, panStart = null
 
-  function onMouseDown(e) {
-    // BUG FIX #6: handle pan FIRST, return before tool logic
-    if (e.button === 1 || (e.button === 0 && e.altKey)) {
-      panning = true
-      panStart = { x: e.clientX - vx, y: e.clientY - vy }
-      // Attach move/up to window so panning works even when mouse leaves canvas
-      window.addEventListener('mousemove', onWindowMouseMove)
-      window.addEventListener('mouseup',   onWindowMouseUp)
-      e.preventDefault()
-      e.stopPropagation()
-      return  // ← critical: prevents selection/label logic
-    }
-
-    if (e.button === 2) return  // right-click handled by contextmenu
-
-    if (e.button === 0) {
-      const onBg = e.target === svgEl || e.target.id === 'grid-bg' || e.target === containerEl
-      if (!onBg) return
-
-      if ($activeTool === 'label') {
-        const w = s2w(e.clientX, e.clientY)
-        pushHistory()
-        const lbl = addLabel({ text:'Label', x:snap(w.x), y:snap(w.y), fontSize:14, color:'#facc15' })
-        selection.set({ id:lbl.id, type:'label' })
-        return
-      }
-
-      if ($activeTool === 'select') {
-        // Start rubber-band selection
-        const w = s2w(e.clientX, e.clientY)
-        selBox = { sx: w.x, sy: w.y, ex: w.x, ey: w.y, active: true }
-        if (!e.shiftKey) { selection.set(null); multiSelection.set([]) }
-        return
-      }
-
-      if ($activeTool === 'wire') {
-        wireStart = null  // cancel if clicking empty space
-      }
-    }
-  }
-
-  // ── Rubber-band selection box (Feature 1) ─────────────
-  let selBox = null   // { sx,sy,ex,ey,active }
-
-  $: selRect = selBox ? {
-    x: Math.min(selBox.sx, selBox.ex),
-    y: Math.min(selBox.sy, selBox.ey),
-    w: Math.abs(selBox.ex - selBox.sx),
-    h: Math.abs(selBox.ey - selBox.sy),
-  } : null
-
-  let probeHover = null
-  let pinHoverHud = null
+  const { onMouseDown, onPinClick, onSelectNode, onNodeDragStart, onNodeDragged } = createCanvasEventHandlers({
+    getState: () => ({ vx, vy, vscale, wireStart, snapTarget, wireColor, svgEl }),
+    setState: (p) => {
+      if ('panning' in p) panning = p.panning
+      if ('panStart' in p) panStart = p.panStart
+      if ('wireStart' in p) wireStart = p.wireStart
+      if ('snapTarget' in p) snapTarget = p.snapTarget
+      if ('selBox' in p) selBox = p.selBox
+    },
+    s2w, autoLabel
+  })
 
   function finishRubberBand() {
     if (!selBox || !selBox.active) { selBox = null; return }
     const r = selRect
     if (r.w > 4 && r.h > 4) {
-      const hit = $components.filter(c =>
-        c.x < r.x + r.w && c.x + c.width  > r.x &&
-        c.y < r.y + r.h && c.y + c.height > r.y
-      )
-      const hitList = hit.map(c => ({ id: c.instanceId, type: 'component' }))
-
-      // Also select wires fully or centrally covered by marquee
-      const compMap = Object.fromEntries($components.map(c => [c.instanceId, c]))
-      $wires.forEach(w => {
-        const c1 = compMap[w.fromComp]
-        const c2 = compMap[w.toComp]
-        if (c1 && c2) {
-          const p1 = pinPos(c1)(w.fromPin)
-          const p2 = pinPos(c2)(w.toPin)
-          if (p1 && p2) {
-            const mx = (p1.x + p2.x) / 2
-            const my = (p1.y + p2.y) / 2
-            if (mx >= r.x && mx <= r.x + r.w && my >= r.y && my <= r.y + r.h) {
-              hitList.push({ id: w.id, type: 'wire' })
-            }
-          }
-        }
-      })
-
+      const hitList = computeRubberBandSelection(r, $components, $wires)
       multiSelection.set(hitList)
       if (hitList.length === 1) selection.set(hitList[0])
     }
     selBox = null
   }
 
-  // ── Mouse move ────────────────────────────────────────
   let statusX = 0, statusY = 0
-
   function onMouseMove(e) {
-    if (panning) return  // panning handled by onWindowMouseMove
-
+    if (panning) return
     const w = s2w(e.clientX, e.clientY)
     cursorWorld = w
     statusX = Math.round(w.x); statusY = Math.round(w.y)
-
-    // Rubber-band update
-    if (selBox?.active) {
-      selBox = { ...selBox, ex: w.x, ey: w.y }
-      return
-    }
-
-    // Feature 4: snap-to-pin while drawing wire
+    if (selBox?.active) { selBox = { ...selBox, ex: w.x, ey: w.y }; return }
     if (wireStart) {
-      const near = nearestPin($components, w.x, w.y, 32,
-        wireStart.comp.instanceId, wireStart.pinId)
-      snapTarget = near ?? null
+      snapTarget = nearestPin($components, w.x, w.y, 32, wireStart.comp.instanceId, wireStart.pinId) ?? null
     } else {
       snapTarget = null
     }
-
-    // Multimeter / Voltage Probe Tooltip Calculation
-    if ($showPowerFlow) {
-      const near = nearestPin($components, w.x, w.y, 22)
-      if (near && near.pin) {
-        const pinType = near.pin.type || 'digital'
-        const pinLabel = near.pin.label || near.pinId
-        let vText = '3.30 V'
-        let sType = 'Digital GPIO Bus'
-        let sState = 'HIGH (Logic 1)'
-        if (pinType === 'gnd' || pinLabel.toUpperCase() === 'GND') {
-          vText = '0.00 V'
-          sType = 'Ground Reference Rail'
-          sState = 'LOW (0V GND)'
-        } else if (pinLabel.includes('5V') || near.comp?.id === 'vcc-flag') {
-          vText = '+5.00 V'
-          sType = 'VCC Power Rail'
-          sState = 'ACTIVE (+5V)'
-        } else if (pinLabel.includes('3V3') || near.comp?.id === 'v33-flag') {
-          vText = '+3.30 V'
-          sType = 'Core VDD Power Rail'
-          sState = 'ACTIVE (+3.3V)'
-        } else if (near.comp?.id === 'v12-flag') {
-          vText = '+12.00 V'
-          sType = 'Main VMAIN Power Rail'
-          sState = 'ACTIVE (+12V)'
-        } else if (pinType === 'analog') {
-          vText = '1.65 V'
-          sType = 'ADC Analog Channel'
-          sState = 'DYNAMIC SIGNAL'
-        } else if (pinType === 'i2c') {
-          vText = '3.30 V'
-          sType = 'I2C Open-Drain Bus (SDA / SCL)'
-          sState = 'PULLED HIGH'
-        } else if (pinType === 'spi') {
-          vText = '3.30 V'
-          sType = 'SPI High-Speed Clock / Data'
-          sState = 'IDLE HIGH'
-        }
-
-        probeHover = {
-          screenX: e.clientX,
-          screenY: e.clientY,
-          title: `${near.comp.label || near.comp.name}: Pin ${pinLabel}`,
-          voltage: vText,
-          type: sType,
-          state: sState
-        }
-      } else {
-        probeHover = null
-      }
-    } else if (probeHover) {
-      probeHover = null
-    }
-
-    // Feature: Interactive Pin Hover Tooltip HUD (Live Pin Inspector)
-    if (!wireStart && !selBox?.active && !$showPowerFlow) {
-      const nearPin = nearestPin($components, w.x, w.y, 18)
-      if (nearPin && nearPin.pin) {
-        const p = nearPin.pin
-        const comp = nearPin.comp
-        const pType = (p.type || 'digital').toLowerCase()
-        const pLabel = p.label || nearPin.pinId
-        const connectedWire = $wires.find(
-          w => (w.fromComp === comp.instanceId && w.fromPin === nearPin.pinId) ||
-               (w.toComp === comp.instanceId && w.toPin === nearPin.pinId)
-        )
-
-        let voltTolerance = '3.3V Logic Safe'
-        if (/arduino-uno|arduino-nano|arduino-mega/i.test(comp.id)) {
-          voltTolerance = '5.0V Logic Tolerant'
-        } else if (pType === 'gnd') {
-          voltTolerance = '0V Reference Ground'
-        } else if (/vcc|5v|12v|vin/i.test(pLabel)) {
-          voltTolerance = 'Power Supply Rail'
-        }
-
-        pinHoverHud = {
-          screenX: e.clientX,
-          screenY: e.clientY,
-          compName: comp.label || comp.name || comp.id,
-          pinId: nearPin.pinId,
-          pinLabel: pLabel,
-          pinNum: p.num ? `GPIO${p.num}` : '',
-          pinType: pType,
-          tolerance: voltTolerance,
-          isConnected: !!connectedWire,
-          netLabel: connectedWire ? (connectedWire.label || connectedWire.color) : null
-        }
-      } else {
-        pinHoverHud = null
-      }
-    } else {
-      pinHoverHud = null
-    }
+    probeHover = $showPowerFlow ? computeProbeHover(e, w, $components) : null
+    pinHoverHud = (!wireStart && !selBox?.active && !$showPowerFlow)
+      ? computePinHoverHud(e, w, $components, $wires)
+      : null
   }
 
   function onMouseUp(e) {
@@ -360,15 +184,13 @@
     if (isFinite(nx) && isFinite(ny)) { vx = nx; vy = ny }
   }
 
-  // BUG FIX #3: reset selBox if mouse leaves the window
   function onWindowMouseUp() {
     if (panning) {
-      panning = false
-      panStart = null
+      panning = false; panStart = null
       window.removeEventListener('mousemove', onWindowMouseMove)
-      window.removeEventListener('mouseup',   onWindowMouseUp)
+      window.removeEventListener('mouseup', onWindowMouseUp)
     }
-    if (selBox?.active) { selBox = null }
+    if (selBox?.active) selBox = null
   }
 
   // ── Wheel zoom ────────────────────────────────────────
@@ -476,82 +298,6 @@
   function setWireColor(c) { wireColor = c }
 
   // ── Pin click → wire (Feature 3: auto-label) ──────────
-  function onPinClick({ detail: { comp, pinId } }) {
-    if ($activeTool !== 'wire') return
-    if (!wireStart) {
-      wireStart = { comp, pinId }
-    } else {
-      const sameComp = wireStart.comp.instanceId === comp.instanceId
-      const samePin  = wireStart.pinId === pinId
-      if (sameComp && samePin) { wireStart = null; return }
-
-      pushHistory()
-      const label = autoLabel(wireStart.pinId, pinId)   // Feature 3
-      const result = addWire({
-        fromComp: wireStart.comp.instanceId, fromPin: wireStart.pinId,
-        toComp:   comp.instanceId,           toPin:   pinId,
-        color: wireColor, label
-      })
-
-      if (result?.duplicate) {
-        flashStatus('⚠ Wire already exists between these pins', '#f59e0b')
-      }
-      wireStart = null; snapTarget = null
-    }
-  }
-
-  // ── Multi-select node click (Feature 1) ───────────────
-  function onSelectNode({ detail: { comp, shift } }) {
-    if (shift) {
-      const ms  = $multiSelection
-      const idx = ms.findIndex(s => s.id === comp.instanceId)
-      if (idx >= 0) {
-        multiSelection.set(ms.filter((_,i) => i !== idx))
-      } else {
-        multiSelection.set([...ms, { id:comp.instanceId, type:'component' }])
-      }
-    } else {
-      selection.set({ id:comp.instanceId, type:'component' })
-      multiSelection.set([])
-    }
-  }
-
-  // ── Multi-drag (Feature 1) ────────────────────────────
-  // BUG FIX #1: track origins at drag-start to avoid double-move
-  let multiDragOrigins = {}
-
-  function onNodeDragStart({ detail: { instanceId } }) {
-    // Snapshot world positions of all selected nodes at drag-start
-    const ms = $multiSelection
-    if (ms.length <= 1) return
-    multiDragOrigins = {}
-    ms.forEach(s => {
-      const c = $components.find(c => c.instanceId === s.id)
-      if (c) multiDragOrigins[s.id] = { x: c.x, y: c.y }
-    })
-  }
-
-  function onNodeDragged({ detail: { instanceId, nx, ny } }) {
-    // instanceId was already moved by CompNode; move the others by same world delta
-    const ms = $multiSelection
-    if (ms.length <= 1) return
-    if (!ms.find(s => s.id === instanceId)) return
-    const origin = multiDragOrigins[instanceId]
-    if (!origin) return
-    // Compute the actual delta from origin
-    const dx = nx - origin.x
-    const dy = ny - origin.y
-    ms.forEach(s => {
-      if (s.id === instanceId) return  // already moved by CompNode itself
-      const orig = multiDragOrigins[s.id]
-      if (!orig) return
-      updateComponent(s.id, { x: snap(orig.x + dx), y: snap(orig.y + dy) })
-    })
-  }
-
-  // ── Context menu (Feature 8) ──────────────────────────
-  let ctxMenu = null   // { x, y, type, target }
-
   function onCompContextMenu({ detail: { comp, e } }) {
     ctxMenu = { x: e.clientX, y: e.clientY, type:'component', target: comp }
   }
@@ -570,109 +316,8 @@
   }
 
   function onCtxAction(e) {
-    const action = e.detail
-    const saved  = ctxMenu          // save before clearing
-    ctxMenu = null
-
-    if (!saved) return
-    const t = saved.target
-
-    if (action === 'rotate' && t?.instanceId) {
-      rotateComponent(t.instanceId, 90)
-    }
-    if (action === 'flipX' && t?.instanceId) {
-      flipComponents([t.instanceId], 'x')
-    }
-    if (action === 'flipY' && t?.instanceId) {
-      flipComponents([t.instanceId], 'y')
-    }
-    if (action === 'placeGnd') {
-      quickPlaceComponent('gnd-flag')
-    }
-    if (action === 'placeVcc') {
-      quickPlaceComponent('vcc-flag')
-    }
-    if (action === 'delete') {
-      if (t?.instanceId) removeComponent(t.instanceId)
-      else if (t?.id)    removeWire(t.id)
-    }
-    if (action === 'duplicate' && t?.instanceId) {
-      duplicateComponent(t.instanceId)
-    }
-    if (action === 'rename' && t?.instanceId) {
-      showPrompt({
-        title: 'Ubah Nama Komponen',
-        message: 'Masukkan nama atau label baru untuk komponen ini:',
-        defaultValue: t.label || '',
-        placeholder: 'Nama komponen...',
-        icon: '🏷️'
-      }).then(newLabel => {
-        if (newLabel !== null && newLabel.trim()) {
-          updateComponent(t.instanceId, { label: newLabel.trim() })
-        }
-      })
-    }
-    if (action === 'editLabel' && t?.id) {
-      showPrompt({
-        title: 'Label Kabel',
-        message: 'Masukkan teks label penjelas pada kabel ini:',
-        defaultValue: t.label ?? '',
-        placeholder: 'Contoh: I2C_SDA, 5V_MAIN...',
-        icon: '🏷️'
-      }).then(newLabel => {
-        if (newLabel !== null) {
-          updateWire(t.id, { label: newLabel.trim() })
-        }
-      })
-    }
-    if (action === 'fitView')    fitView()
-    if (action === 'toggleGrid') toggleGrid()
-    if (action === 'addLabel')   activeTool.set('label')
-    if (action === 'clearSel') {
-      selection.set(null); multiSelection.set([])
-    }
-    if (action === 'connections' && t?.instanceId) {
-      const conns = $wires.filter(w => w.fromComp===t.instanceId||w.toComp===t.instanceId)
-      if (conns.length === 0) {
-        showAlert({
-          title: 'Daftar Koneksi',
-          message: 'Komponen ini belum memiliki kabel atau koneksi terhubung.',
-          icon: '🔌'
-        })
-      } else {
-        const lines = conns.map(w => {
-          const fromName = $components.find(c => c.instanceId === w.fromComp)?.label ?? w.fromComp
-          const toName = $components.find(c => c.instanceId === w.toComp)?.label ?? w.toComp
-          return `• ${fromName}:${w.fromPin} ──▶ ${toName}:${w.toPin} [${w.label || w.color}]`
-        }).join('\n')
-        showAlert({
-          title: `Daftar Koneksi (${conns.length})`,
-          message: lines,
-          icon: '🔌'
-        })
-      }
-    }
-    if (action === 'autoConnect' && t?.instanceId) {
-      const res = autoConnectBus(t.instanceId)
-      if (res.success) {
-        showAlert({
-          title: 'Auto-Connect Berhasil',
-          message: `Berhasil menghubungkan ${res.count} jalur kabel antara ${res.targetName} dan ${res.mcuName}.`,
-          icon: '⚡'
-        })
-      } else {
-        showAlert({
-          title: 'Auto-Connect Gagal',
-          message: res.message,
-          icon: '⚠️'
-        })
-      }
-    }
-    // BUG FIX #2: handle wireColor action
-    if (action === 'wireColor' && t?.id) {
-      // Select the wire first so PropertiesPanel shows the color picker
-      selection.set({ id: t.id, type: 'wire' })
-    }
+    const saved = ctxMenu; ctxMenu = null
+    executeCanvasCtxAction(e.detail, saved, { quickPlaceComponent, fitView, toggleGrid })
   }
 
   // ── Cancel wire ───────────────────────────────────────
@@ -808,24 +453,8 @@
     $multiSelection.forEach(s => { if (s.type === 'component') ids.add(s.id) })
     const cs = $components.filter(c => ids.has(c.instanceId))
     if (!cs.length) { fitView(); return }
-    let minX=Infinity, minY=Infinity, maxX=-Infinity, maxY=-Infinity
-    cs.forEach(c => {
-      minX=Math.min(minX,c.x); minY=Math.min(minY,c.y)
-      maxX=Math.max(maxX,c.x+c.width); maxY=Math.max(maxY,c.y+c.height)
-    })
-    if (!containerEl) return
-    const cw = containerEl.offsetWidth  || canvasW
-    const ch = containerEl.offsetHeight || canvasH
-    if (!cw || !ch) return
-    const pad=80
-    const sw = maxX - minX + 1, sh = maxY - minY + 1
-    if (sw <= 0 || sh <= 0) return
-    const s = Math.min(2, Math.max(0.15, Math.min((cw-pad*2)/sw, (ch-pad*2)/sh)))
-    setViewport(
-      (cw - (maxX + minX) * s) / 2,
-      (ch - (maxY + minY) * s) / 2,
-      s
-    )
+    const res = computeBoundsViewport(cs, containerEl?.offsetWidth || canvasW, containerEl?.offsetHeight || canvasH)
+    if (res) setViewport(res.vx, res.vy, res.vscale)
   }
 
   // ── SVG drag/drop ─────────────────────────────────────
@@ -844,18 +473,7 @@
   $: tbX    = sheetW - 460
   $: tbY    = sheetH - 200
 
-  async function editSheetTitle() {
-    const cur = $sheetConfig?.title || projectName || 'Schematic Design'
-    const newTitle = await showPrompt({
-      title: 'Edit Judul Skematik',
-      message: 'Masukkan judul skematik untuk Title Block:',
-      defaultValue: cur,
-      placeholder: 'Judul Skematik...'
-    })
-    if (newTitle !== null && newTitle.trim()) {
-      updateSheetConfig({ title: newTitle.trim() })
-    }
-  }
+  function editSheetTitle() { return editSheetTitlePrompt($sheetConfig, projectName) }
 
   // ── Status ────────────────────────────────────────────
   $: compCount  = $components.length
@@ -876,108 +494,13 @@
   let statusFlashColor = '#4ade80'
 
   // ── Keyboard (canvas-level) ───────────────────────────
-  function onKeyDown(e) {
-    if (e.target.tagName === 'INPUT' || e.target.contentEditable === 'true') return
-    if (e.key === 'Escape') { wireStart = null; snapTarget = null; selection.set(null); multiSelection.set([]) }
+  function onKeyDown(e) { handleCanvasKeyDown(e, { cancelWire, fitView, zoomIn, zoomOut, flashStatus, getInlineEditId: () => inlineEditId }) }
 
-    // Feature 9: arrow nudge
-    const NUDGE = e.shiftKey ? 5 : 20
-    const dirs  = { ArrowLeft:[-NUDGE,0], ArrowRight:[NUDGE,0], ArrowUp:[0,-NUDGE], ArrowDown:[0,NUDGE] }
-    if (dirs[e.key]) {
-      e.preventDefault()
-      const [dx, dy] = dirs[e.key]
-      // BUG FIX: build a unified set to avoid double-moving a component
-      // that is both in $selection and $multiSelection
-      const toMove = new Set()
-      if ($selection?.type === 'component') toMove.add($selection.id)
-      $multiSelection.forEach(s => { if (s.type === 'component') toMove.add(s.id) })
-      toMove.forEach(id => {
-        const c = $components.find(c => c.instanceId === id)
-        if (c) updateComponent(c.instanceId, { x: c.x+dx, y: c.y+dy })
-      })
-    }
-  }
-
-  onMount(() => {
-    // bind:this is guaranteed set before onMount in Svelte 5 legacy mode.
-    // We still guard with a check just in case.
-    if (!containerEl) {
-      console.error('[Canvas] containerEl not ready in onMount')
-      return
-    }
-
-    containerEl.addEventListener('wheel',       onWheel,            { passive: false })
-    containerEl.addEventListener('mousedown',   onMouseDown,        { passive: false })
-    containerEl.addEventListener('mousemove',   onMouseMove,        { passive: true  })
-    containerEl.addEventListener('mouseup',     onMouseUp,          { passive: true  })
-    containerEl.addEventListener('contextmenu', onCanvasContextMenu)
-    containerEl.addEventListener('dragover',    onDragOver)
-    containerEl.addEventListener('drop',        onDrop)
-
-    setTimeout(fitView, 150)
-
-    // Svelte calls the returned function on component destroy
-    return () => {
-      containerEl.removeEventListener('wheel',       onWheel)
-      containerEl.removeEventListener('mousedown',   onMouseDown)
-      containerEl.removeEventListener('mousemove',   onMouseMove)
-      containerEl.removeEventListener('mouseup',     onMouseUp)
-      containerEl.removeEventListener('contextmenu', onCanvasContextMenu)
-      containerEl.removeEventListener('dragover',    onDragOver)
-      containerEl.removeEventListener('drop',        onDrop)
-    }
+  const { onTouchStart, onTouchMove, onTouchEnd } = createTouchHandlers({
+    getView: () => ({ vx, vy, vscale, containerEl }),
+    setPos: (nx, ny) => { vx = nx; vy = ny },
+    setViewport
   })
-  // ── Touch Gestures (Mobile/Tablet Pan & Pinch-Zoom) ─────────
-  let touchPanStart = null
-  let touchStartDist = 0
-  let touchStartScale = 1
-  let touchStartCenter = { x: 0, y: 0 }
-
-  function onTouchStart(e) {
-    if (e.touches.length === 1) {
-      const t = e.touches[0]
-      touchPanStart = { x: t.clientX - vx, y: t.clientY - vy }
-    } else if (e.touches.length === 2) {
-      touchPanStart = null
-      const t1 = e.touches[0], t2 = e.touches[1]
-      touchStartDist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY)
-      touchStartScale = vscale
-      const rect = containerEl?.getBoundingClientRect() ?? { left: 0, top: 0 }
-      touchStartCenter = {
-        x: (t1.clientX + t2.clientX) / 2 - rect.left,
-        y: (t1.clientY + t2.clientY) / 2 - rect.top
-      }
-    }
-  }
-
-  function onTouchMove(e) {
-    if (e.touches.length === 1 && touchPanStart) {
-      const t = e.touches[0]
-      const nx = t.clientX - touchPanStart.x
-      const ny = t.clientY - touchPanStart.y
-      if (isFinite(nx) && isFinite(ny)) {
-        vx = nx; vy = ny
-      }
-    } else if (e.touches.length === 2 && touchStartDist > 0) {
-      e.preventDefault()
-      const t1 = e.touches[0], t2 = e.touches[1]
-      const dist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY)
-      const factor = dist / touchStartDist
-      const ns = Math.min(4, Math.max(0.12, touchStartScale * factor))
-      if (isFinite(ns) && ns > 0) {
-        setViewport(
-          touchStartCenter.x - (touchStartCenter.x - vx) * (ns / vscale),
-          touchStartCenter.y - (touchStartCenter.y - vy) * (ns / vscale),
-          ns
-        )
-      }
-    }
-  }
-
-  function onTouchEnd() {
-    touchPanStart = null
-    touchStartDist = 0
-  }
 
   // ── Safe viewport values for SVG (guard against NaN) ─────────
   $: svgVx     = isFinite(vx)     ? vx     : 0
@@ -1007,57 +530,7 @@
     class:cur-text={$activeTool==='label'}
     class:cur-del={$activeTool==='delete'}
   >
-    <defs>
-      <!-- EasyEDA Dot Grid (Dark) -->
-      <pattern id="grid-dots-sm" width="20" height="20" patternUnits="userSpaceOnUse"
-        patternTransform="translate({svgVx},{svgVy}) scale({svgVscale})">
-        <circle cx="10" cy="10" r="1.1" fill="#334155"/>
-      </pattern>
-      <pattern id="grid-dots" width="100" height="100" patternUnits="userSpaceOnUse"
-        patternTransform="translate({svgVx},{svgVy}) scale({svgVscale})">
-        <rect width="100" height="100" fill="url(#grid-dots-sm)"/>
-        <circle cx="10" cy="10" r="1.8" fill="#64748b"/>
-      </pattern>
-
-      <!-- EasyEDA Dot Grid (Light) -->
-      <pattern id="grid-dots-sm-light" width="20" height="20" patternUnits="userSpaceOnUse"
-        patternTransform="translate({svgVx},{svgVy}) scale({svgVscale})">
-        <circle cx="10" cy="10" r="1.1" fill="#cbd5e1"/>
-      </pattern>
-      <pattern id="grid-dots-light" width="100" height="100" patternUnits="userSpaceOnUse"
-        patternTransform="translate({svgVx},{svgVy}) scale({svgVscale})">
-        <rect width="100" height="100" fill="#f8fafc"/>
-        <rect width="100" height="100" fill="url(#grid-dots-sm-light)"/>
-        <circle cx="10" cy="10" r="1.8" fill="#94a3b8"/>
-      </pattern>
-
-      <!-- Traditional Line Grid (Dark) -->
-      <pattern id="grid-sm" width="20" height="20" patternUnits="userSpaceOnUse"
-        patternTransform="translate({svgVx},{svgVy}) scale({svgVscale})">
-        <path d="M 20 0 L 0 0 0 20" fill="none" stroke="#1c1c38" stroke-width="0.5"/>
-      </pattern>
-      <pattern id="grid-lg" width="100" height="100" patternUnits="userSpaceOnUse"
-        patternTransform="translate({svgVx},{svgVy}) scale({svgVscale})">
-        <rect width="100" height="100" fill="url(#grid-sm)"/>
-        <path d="M 100 0 L 0 0 0 100" fill="none" stroke="#28284a" stroke-width="1"/>
-      </pattern>
-
-      <!-- Traditional Line Grid (Light) -->
-      <pattern id="grid-sm-light" width="20" height="20" patternUnits="userSpaceOnUse"
-        patternTransform="translate({svgVx},{svgVy}) scale({svgVscale})">
-        <path d="M 20 0 L 0 0 0 20" fill="none" stroke="#e2e8f0" stroke-width="0.5"/>
-      </pattern>
-      <pattern id="grid-light" width="100" height="100" patternUnits="userSpaceOnUse"
-        patternTransform="translate({svgVx},{svgVy}) scale({svgVscale})">
-        <rect width="100" height="100" fill="#f8fafc"/>
-        <rect width="100" height="100" fill="url(#grid-sm-light)"/>
-        <path d="M 100 0 L 0 0 0 100" fill="none" stroke="#cbd5e1" stroke-width="1"/>
-      </pattern>
-      <filter id="sel-glow">
-        <feGaussianBlur stdDeviation="4" result="b"/>
-        <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
-      </filter>
-    </defs>
+    <CanvasSvgDefs {svgVx} {svgVy} {svgVscale} />
 
     <!-- Background -->
     {#if $edaGridType === 'dots'}
@@ -1069,60 +542,7 @@
     {/if}
 
     <g transform="translate({svgVx},{svgVy}) scale({svgVscale})">
-      <!-- EasyEDA Schematic Drawing Sheet Frame with Zone Margins and Title Block -->
-      {#if $showDrawingSheet}
-        <g class="cad-sheet-frame">
-          <!-- Outer border -->
-          <rect x="-40" y="-40" width={sheetW} height={sheetH} fill="none" pointer-events="none"
-            stroke={isLightMode ? "#ef4444" : "#dc2626"} stroke-width="2" opacity="0.8"/>
-          <!-- Inner border with zone margin -->
-          <rect x="-20" y="-20" width={innerW} height={innerH} fill="none" pointer-events="none"
-            stroke={isLightMode ? "#ef4444" : "#dc2626"} stroke-width="1" opacity="0.6"/>
-          
-          <!-- Zone markers top & bottom (1 to 8) -->
-          {#each ['1','2','3','4','5','6','7','8'] as num, i}
-            {@const zx = -20 + (i + 0.5) * (innerW / 8)}
-            <text x={zx} y="-27" fill={isLightMode ? "#ef4444" : "#dc2626"} font-size="11" font-weight="700" text-anchor="middle" pointer-events="none">{num}</text>
-            <text x={zx} y={innerH - 6} fill={isLightMode ? "#ef4444" : "#dc2626"} font-size="11" font-weight="700" text-anchor="middle" pointer-events="none">{num}</text>
-          {/each}
-          <!-- Zone markers left & right (A to F) -->
-          {#each ['A','B','C','D','E','F'] as char, i}
-            {@const zy = -20 + (i + 0.5) * (innerH / 6)}
-            <text x="-31" y={zy} fill={isLightMode ? "#ef4444" : "#dc2626"} font-size="11" font-weight="700" text-anchor="middle" dominant-baseline="middle" pointer-events="none">{char}</text>
-            <text x={innerW - 10} y={zy} fill={isLightMode ? "#ef4444" : "#dc2626"} font-size="11" font-weight="700" text-anchor="middle" dominant-baseline="middle" pointer-events="none">{char}</text>
-          {/each}
-
-          <!-- Professional Title Block at bottom-right corner -->
-          <!-- svelte-ignore a11y-click-events-have-key-events a11y-interactive-supports-focus -->
-          <g transform="translate({tbX}, {tbY})" pointer-events="all" style="cursor: pointer;"
-            role="button" tabindex="0" on:click={editSheetTitle} on:keydown={(e) => (e.key === 'Enter' || e.key === ' ') && editSheetTitle()} title="Klik untuk edit Title Block skematik">
-            <rect width="420" height="150" fill={isLightMode ? "#ffffff" : "#0f172a"}
-              stroke={isLightMode ? "#ef4444" : "#dc2626"} stroke-width="1.8"/>
-            <line x1="0" y1="36" x2="420" y2="36" stroke={isLightMode ? "#ef4444" : "#dc2626"} stroke-width="1"/>
-            <line x1="0" y1="84" x2="420" y2="84" stroke={isLightMode ? "#ef4444" : "#dc2626"} stroke-width="1"/>
-            <line x1="230" y1="36" x2="230" y2="150" stroke={isLightMode ? "#ef4444" : "#dc2626"} stroke-width="1"/>
-            <line x1="330" y1="84" x2="330" y2="150" stroke={isLightMode ? "#ef4444" : "#dc2626"} stroke-width="1"/>
-
-            <text x="14" y="24" font-size="14" font-weight="800" fill={isLightMode ? "#1e293b" : "#f8fafc"}>{$sheetConfig.company || 'EASYEDA SCHEMATIC'}</text>
-            <text x="406" y="24" text-anchor="end" font-size="11" font-weight="600" fill={isLightMode ? "#64748b" : "#94a3b8"}>WireTool v2.2 [{$sheetConfig.size}]</text>
-
-            <text x="14" y="52" font-size="9" font-weight="600" fill={isLightMode ? "#64748b" : "#94a3b8"}>TITLE (KLIK UNTUK EDIT):</text>
-            <text x="14" y="70" font-size="13" font-weight="700" fill={isLightMode ? "#0f172a" : "#38bdf8"}>{$sheetConfig.title || projectName || 'Schematic Design'}</text>
-
-            <text x="240" y="52" font-size="9" font-weight="600" fill={isLightMode ? "#64748b" : "#94a3b8"}>DESIGNER:</text>
-            <text x="240" y="70" font-size="12" font-weight="600" fill={isLightMode ? "#0f172a" : "#f1f5f9"}>{$sheetConfig.engineer || 'Electronics Eng'}</text>
-
-            <text x="14" y="104" font-size="9" font-weight="600" fill={isLightMode ? "#64748b" : "#94a3b8"}>DATE:</text>
-            <text x="14" y="126" font-size="11" font-weight="600" fill={isLightMode ? "#0f172a" : "#f1f5f9"}>{$sheetConfig.date || new Date().toISOString().slice(0, 10)}</text>
-
-            <text x="240" y="104" font-size="9" font-weight="600" fill={isLightMode ? "#64748b" : "#94a3b8"}>REV:</text>
-            <text x="240" y="126" font-size="12" font-weight="700" fill={isLightMode ? "#0f172a" : "#f1f5f9"}>{$sheetConfig.rev || '1.0'}</text>
-
-            <text x="340" y="104" font-size="9" font-weight="600" fill={isLightMode ? "#64748b" : "#94a3b8"}>SHEET:</text>
-            <text x="340" y="126" font-size="12" font-weight="700" fill={isLightMode ? "#0f172a" : "#f1f5f9"}>{$sheetConfig.sheet || '1 / 1'}</text>
-          </g>
-        </g>
-      {/if}
+      <CanvasDrawingSheet {sheetW} {sheetH} {innerW} {innerH} {tbX} {tbY} {isLightMode} {projectName} {editSheetTitle} />
 
       <!-- Wires layer with active net highlight and scale -->
       <WireLayer components={$components} {previewData} {wireColor} snapTargetPin={snapTarget} highlightedWireIds={effectiveHighlightedWires} scale={svgVscale}/>
@@ -1201,76 +621,12 @@
   </svg>
 
   <!-- Status bar -->
-  <div class="status-bar">
-    <span class="s-coords">X: {statusX},  Y: {statusY}</span>
-    <span>Components: {compCount} | Wires: {wireCount}</span>
-    {#if selInfo}
-      <span class="s-hint">{selInfo}</span>
-    {/if}
-    {#if statusFlash}
-      <span class="s-flash" style="color:{statusFlashColor}">{statusFlash}</span>
-    {/if}
-  </div>
-
-  <!-- Zoom badge -->
-  <div class="zoom-badge">{zoomPct}%</div>
-
-  <!-- Multimeter / Logic Voltage Probe Floating HUD -->
-  {#if $showPowerFlow && probeHover}
-    <div class="probe-hud" style="left: {probeHover.screenX + 18}px; top: {probeHover.screenY - 14}px;">
-      <div class="probe-hud-head">
-        <span class="probe-hud-dot"></span>
-        <span class="probe-hud-title">{probeHover.title}</span>
-      </div>
-      <div class="probe-hud-meter">
-        <span class="probe-voltage">{probeHover.voltage}</span>
-        <span class="probe-state">{probeHover.state}</span>
-      </div>
-      <div class="probe-hud-sub">{probeHover.type}</div>
-    </div>
-  {/if}
-
-  <!-- Interactive Pin Hover Tooltip HUD (Live Pin Inspector) -->
-  {#if pinHoverHud}
-    <div class="pin-hover-hud" style="left: {pinHoverHud.screenX + 16}px; top: {pinHoverHud.screenY + 16}px;">
-      <div class="hud-top">
-        <span class="hud-comp">{pinHoverHud.compName}</span>
-        <span class="hud-type-badge type-{pinHoverHud.pinType}">{pinHoverHud.pinType.toUpperCase()}</span>
-      </div>
-      <div class="hud-pin-row">
-        <span class="hud-pin-name">{pinHoverHud.pinLabel}</span>
-        {#if pinHoverHud.pinNum}
-          <span class="hud-pin-num font-mono">{pinHoverHud.pinNum}</span>
-        {/if}
-      </div>
-      <div class="hud-sub-info">
-        <span class="hud-volt">{pinHoverHud.tolerance}</span>
-      </div>
-      <div class="hud-conn-row">
-        {#if pinHoverHud.isConnected}
-          <span class="hud-conn-dot dot-active"></span>
-          <span class="hud-conn-text">Terhubung: <strong>{pinHoverHud.netLabel}</strong></span>
-        {:else}
-          <span class="hud-conn-dot dot-float"></span>
-          <span class="hud-conn-text text-float">Floating (Belum terhubung)</span>
-        {/if}
-      </div>
-    </div>
-  {/if}
-
-  <!-- Feature 7: Minimap -->
-  {#if showMinimap}
-    <Minimap {vx} {vy} {vscale} cw={canvasW} ch={canvasH} on:minipan={onMinipan}/>
-  {/if}
-
-  <!-- Feature 8: Context menu -->
-  {#if ctxMenu}
-    <ContextMenu
-      x={ctxMenu.x} y={ctxMenu.y} type={ctxMenu.type}
-      on:action={onCtxAction}
-      on:close={() => ctxMenu = null}
-    />
-  {/if}
+  <CanvasStatusOverlays
+    {statusX} {statusY} {compCount} {wireCount} {selInfo} {statusFlash} {statusFlashColor}
+    {zoomPct} {probeHover} {pinHoverHud} {showMinimap} {vx} {vy} {vscale}
+    cw={canvasW} ch={canvasH} canvasW={canvasW} canvasH={canvasH} {ctxMenu}
+    {onMinipan} {onCtxAction}
+  />
 
   <!-- Feature #3: Inline rename overlay -->
   {#if inlineEdit}

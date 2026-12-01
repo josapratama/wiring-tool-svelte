@@ -3,36 +3,7 @@
   import Canvas          from '$lib/components/Canvas.svelte'
   import Sidebar         from '$lib/components/Sidebar.svelte'
   import PropertiesPanel from '$lib/components/PropertiesPanel.svelte'
-  import ERCModal        from '$lib/components/ERCModal.svelte'
-  import CodeGenModal    from '$lib/components/CodeGenModal.svelte'
-  import WokwiModal      from '$lib/components/WokwiModal.svelte'
-  import QuickPaletteModal from '$lib/components/QuickPaletteModal.svelte'
-  import DialogModal     from '$lib/components/DialogModal.svelte'
-
-  // ── Decomposed Sub-Components & Services ─────────────────────────────────
-  import CadHeader from '$lib/components/header/CadHeader.svelte'
-  import SchematicToolbar from '$lib/components/toolbar/SchematicToolbar.svelte'
-  import StatsModal from '$lib/components/modals/StatsModal.svelte'
-  import HelpModal from '$lib/components/modals/HelpModal.svelte'
-  import VersionHistoryModal from '$lib/components/modals/VersionHistoryModal.svelte'
-  import OscilloscopeModal from '$lib/components/modals/OscilloscopeModal.svelte'
-  import CustomComponentModal from '$lib/components/CustomComponentModal.svelte'
-  import EngineeringCalcModal from '$lib/components/modals/EngineeringCalcModal.svelte'
-  import CircuitSnippetsModal from '$lib/components/modals/CircuitSnippetsModal.svelte'
-  import PinoutCheatSheetModal from '$lib/components/modals/PinoutCheatSheetModal.svelte'
-  import SchematicDiffModal from '$lib/components/modals/SchematicDiffModal.svelte'
-  import {
-    exportDiagramSvg,
-    exportDiagramPng,
-    exportNetlistCsv,
-    generateShareLink,
-    downloadFile,
-    exportFabricationDocPack,
-    exportPlatformIOProjectZip,
-    exportToKiCadSchematic,
-    exportMarkdownWiringGuide
-  } from '$lib/services/export-service.js'
-
+  import AppModals from '$lib/components/AppModals.svelte'
   import { showAlert, showConfirm } from '$lib/store/dialog.js'
   import { TEMPLATES }   from '$lib/store/templates.js'
   import {
@@ -52,8 +23,6 @@
     autoColorPowerRails
   } from '$lib/store/diagram.js'
   import { runERC }      from '$lib/engine/erc.js'
-  import { generatePinCode } from '$lib/engine/codegen.js'
-  import { generateWokwiDiagram } from '$lib/engine/wokwi.js'
   import { onMount }     from 'svelte'
 
   // ── State Variables ───────────────────────────────────────────────────────
@@ -166,230 +135,23 @@
     flash(isLightMode ? '☀️ Light Mode diaktifkan' : '🌙 Dark Mode diaktifkan')
   }
 
-  function insertCircuitSnippet(snippet) {
-    if (!snippet || !snippet.components) return
-    const baseX = 240 + Math.floor(Math.random() * 50)
-    const baseY = 180 + Math.floor(Math.random() * 50)
-    const idMap = new Map()
-
-    snippet.components.forEach((cDef, idx) => {
-      const newInstId = `snp_${Date.now()}_${idx}`
-      idMap.set(idx, newInstId)
-      addComponent({
-        ...cDef,
-        instanceId: newInstId,
-        x: baseX + (cDef.dx || 0),
-        y: baseY + (cDef.dy || 0)
-      })
-    })
-
-    if (snippet.wires && Array.isArray(snippet.wires)) {
-      snippet.wires.forEach((wDef, wIdx) => {
-        const fromCompId = idMap.get(wDef.fromIdx)
-        const toCompId = idMap.get(wDef.toIdx)
-        if (fromCompId && toCompId) {
-          addWire({
-            id: `w_snp_${Date.now()}_${wIdx}`,
-            fromComp: fromCompId,
-            fromPin: wDef.fromPin,
-            toComp: toCompId,
-            toPin: wDef.toPin,
-            color: wDef.color || '#38bdf8',
-            label: wDef.label || ''
-          })
-        }
-      })
-    }
-
-    pushHistory(`Insert Snippet: ${snippet.name}`)
-    flash(`Sub-Sirkuit "${snippet.name}" berhasil disisipkan ke diagram ✓`)
-  }
-
+  import { createAppActions, computeDiagramStats } from '$lib/services/app-actions.js'
+  const {
+    insertCircuitSnippet, exportJSON, importJSON, exportSVG, exportPNG,
+    exportNetlist, exportBOM, shareDiagramLink, printDiagram,
+    triggerPcbExport, triggerPcbInspector, triggerPcbEtch, openSimulatorLab,
+    handleExportPlatformIO, handleExportKiCadSchematic, handleExportMarkdownGuide, handleExportDocPack
+  } = createAppActions({
+    getProjectName: () => projectName,
+    setProjectName: (v) => { projectName = v },
+    getCanvasRef: () => canvasRef,
+    flash,
+    showAlert
+  })
   // Reactive ERC analysis
   $: ercResult = runERC($compsStore, $wiresStore)
 
   // ── Import / Export Utilities ─────────────────────────────────────────────
-  function exportJSON() {
-    const data = { ...getDiagram(), project: projectName, savedAt: new Date().toISOString() }
-    downloadFile(JSON.stringify(data, null, 2), (projectName || 'wiring') + '.json', 'application/json')
-    flash('JSON exported ✓')
-  }
-
-  function importJSON() {
-    pickFile('.json', text => {
-      try {
-        const d = JSON.parse(text)
-        if (d.project) projectName = d.project
-        loadDiagram(d)
-        setTimeout(() => canvasRef.fitView?.(), 120)
-        flash('Imported ✓')
-      } catch {
-        showAlert({
-          title: 'Format Tidak Valid',
-          message: 'File JSON diagram tidak dapat dibaca atau formatnya rusak.',
-          icon: '⚠️'
-        })
-      }
-    })
-  }
-
-  function pickFile(accept, cb) {
-    const inp = document.createElement('input')
-    inp.type = 'file'
-    inp.accept = accept
-    inp.onchange = e => {
-      const f = e.target.files[0]
-      if (!f) return
-      const r = new FileReader()
-      r.onload = ev => cb(ev.target.result)
-      r.readAsText(f)
-    }
-    inp.click()
-  }
-
-  function exportSVG() {
-    const svg = document.querySelector('.canvas-wrap svg') || document.querySelector('.pcb-svg')
-    if (!svg) return
-    const file = exportDiagramSvg(svg, projectName, isLightMode)
-    if (file) flash(`SVG exported (${file}) ✓`)
-  }
-
-  function exportPNG() {
-    const svg = document.querySelector('.canvas-wrap svg') || document.querySelector('.pcb-svg')
-    if (!svg) return
-    exportDiagramPng(svg, projectName, isLightMode, (err, file) => {
-      if (err) flash('⚠ Failed to export PNG', '#f87171')
-      else flash(`PNG exported (${file}) ✓`)
-    })
-  }
-
-  function exportNetlist() {
-    const nets = getNetlist()
-    if (!nets || !nets.length) { flash('⚠ Belum ada koneksi', '#f59e0b'); return }
-    const file = exportNetlistCsv(nets, projectName)
-    if (file) flash(`Netlist exported (${nets.length} nets) ✓`)
-  }
-
-  function exportBOM() {
-    showBomModal = true
-    flash('📋 Membuka Maker BOM Studio & Cost Estimator...')
-  }
-
-  async function shareDiagramLink() {
-    try {
-      const url = await generateShareLink(projectName, $compsStore, $wiresStore, $sheetConfig)
-      if (url) {
-        await navigator.clipboard.writeText(url)
-        flash('Tautan diagram berhasil disalin ke clipboard! 🔗')
-      }
-    } catch {
-      flash('Gagal menyalin tautan diagram', '#f87171')
-    }
-  }
-
-  function printDiagram() {
-    window.print()
-  }
-
-  function triggerPcbExport() {
-    if ($activeEditorView !== 'pcb') setActiveEditorView('pcb')
-    setTimeout(() => {
-      const pcbExportBtn = document.querySelector('.pcb-btn-export')
-      if (pcbExportBtn) pcbExportBtn.click()
-    }, 120)
-  }
-
-  function triggerPcbInspector() {
-    if ($activeEditorView !== 'pcb') setActiveEditorView('pcb')
-    setTimeout(() => {
-      const inspectorBtn = document.querySelector('.pcb-btn-inspector')
-      if (inspectorBtn) inspectorBtn.click()
-    }, 120)
-  }
-
-  function triggerPcbEtch() {
-    if ($activeEditorView !== 'pcb') setActiveEditorView('pcb')
-    setTimeout(() => {
-      const etchBtn = document.querySelector('.pcb-btn-etch')
-      if (etchBtn) etchBtn.click()
-    }, 120)
-  }
-
-  function openSimulatorLab() {
-    try {
-      const pinCode = generatePinCode($compsStore, $wiresStore, projectName)
-      const wokwiObj = generateWokwiDiagram($compsStore, $wiresStore, projectName)
-      const data = {
-        project: projectName,
-        code: pinCode.sketch || pinCode.cpp,
-        wokwi: wokwiObj
-      }
-      localStorage.setItem('simulator_launch_data', JSON.stringify(data))
-    } catch (e) {
-      console.warn('Failed to save simulator launch data:', e)
-    }
-    window.open('./simulator/index.html', '_blank')
-    flash('⚡ Membuka Virtual MCU Simulator Lab...')
-  }
-
-  async function handleExportPlatformIO() {
-    try {
-      flash('Sedang memaketkan proyek PlatformIO...')
-      const filename = await exportPlatformIOProjectZip({
-        projectName,
-        components: $compsStore,
-        wires: $wiresStore
-      })
-      flash(`📦 Proyek PlatformIO berhasil diunduh: ${filename} ✓`)
-    } catch (err) {
-      console.error('Failed to export PlatformIO:', err)
-      showAlert('Gagal Ekspor', 'Terjadi kesalahan saat memaketkan proyek PlatformIO: ' + err.message)
-    }
-  }
-
-  function handleExportKiCadSchematic() {
-    try {
-      const filename = exportToKiCadSchematic({
-        projectName,
-        components: $compsStore,
-        wires: $wiresStore,
-        sheetConfig: $sheetConfig
-      })
-      flash(`🔷 File KiCad Skematik berhasil diunduh: ${filename} ✓`)
-    } catch (err) {
-      console.error('Failed to export KiCad Schematic:', err)
-      showAlert({ title: 'Gagal Ekspor KiCad', message: err.message })
-    }
-  }
-
-  function handleExportMarkdownGuide() {
-    try {
-      const filename = exportMarkdownWiringGuide({
-        projectName,
-        components: $compsStore,
-        wires: $wiresStore
-      })
-      flash(`📝 Panduan pengkabelan Markdown diunduh: ${filename} ✓`)
-    } catch (err) {
-      console.error('Failed to export Markdown guide:', err)
-      showAlert({ title: 'Gagal Ekspor Markdown', message: err.message })
-    }
-  }
-
-  function handleExportDocPack() {
-    exportFabricationDocPack({
-      projectName,
-      components: $compsStore,
-      wires: $wiresStore,
-      sheetConfig: $sheetConfig,
-      pcbBoardConfig: $boardConfigStore,
-      copperTraces: $tracesStore,
-      vias: $viasStore
-    })
-    flash('📑 Membuka Dokumen Fabrikasi Lengkap (PDF Pack)...')
-  }
-
-  // ── Ribbon Menus & Export Handlers ─────────────────────────────────────────
   function handleMenuAction(actionEvent) {
     const action = typeof actionEvent === 'object' && actionEvent !== null ? (actionEvent.name || actionEvent.id || actionEvent) : actionEvent
     const payload = typeof actionEvent === 'object' && actionEvent !== null ? actionEvent.payload : null
@@ -505,22 +267,7 @@
   }
 
   // ── Statistics Calculation ────────────────────────────────────────────────
-  $: statsData = (() => {
-    const cs = $compsStore
-    const ws = $wiresStore
-    const byTheme = {}
-    cs.forEach(c => { byTheme[c.theme ?? 'other'] = (byTheme[c.theme ?? 'other'] ?? 0) + 1 })
-    const usedPinKeys = new Set(ws.map(w => w.fromComp + '::' + w.fromPin).concat(ws.map(w => w.toComp + '::' + w.toPin)))
-    let totalPins = 0, connectedPins = 0
-    cs.forEach(c => {
-      const pins = c.isMCU
-        ? [...(c.mcuPinsData?.left ?? []), ...(c.mcuPinsData?.right ?? [])]
-        : (c.pins ?? [])
-      totalPins += pins.length
-      pins.forEach(p => { if (usedPinKeys.has(c.instanceId + '::' + p.id)) connectedPins++ })
-    })
-    return { total: cs.length, wires: ws.length, byTheme, totalPins, connectedPins }
-  })()
+  $: statsData = computeDiagramStats($compsStore, $wiresStore)
 
   // ── Multi-Voltage Power Rail Color Coder ─────────────────────────────────
   async function handleAutoColorRails() {
@@ -540,95 +287,17 @@
     }
   }
 
-  // ── Keyboard Shortcuts Handler ────────────────────────────────────────────
-  function onKeyDown(e) {
-    if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.isContentEditable) return
-
-    // Quick palette: Ctrl+K or /
-    if ((e.ctrlKey && (e.key === 'k' || e.key === 'K')) || e.key === '/') {
-      e.preventDefault()
-      showQuickPalette = true
-      return
-    }
-
-    // Toggle shortcut overlay
-    if (e.key === '?') { showShortcuts = !showShortcuts; return }
-    if (e.key === 'Escape') {
-      showShortcuts = false
-      showStats = false
-      showERCModal = false
-      showCodeGenModal = false
-      showWokwiModal = false
-      showQuickPalette = false
-    }
-
-    if (e.ctrlKey && (e.key === 'z' || e.key === 'Z')) { undo(); return }
-    if (e.ctrlKey && (e.key === 'y' || e.key === 'Y')) { redo(); return }
-
-    if (e.ctrlKey && (e.key === 'a' || e.key === 'A')) {
-      e.preventDefault()
-      selectAll()
-      return
-    }
-
-    if ((e.key === 'F' || e.key === 'f') && e.shiftKey) {
-      canvasRef.zoomToSelection?.()
-      return
-    }
-
-    if ((e.key === 'x' || e.key === 'X') && !e.ctrlKey && !e.altKey) {
-      e.preventDefault()
-      doFlipX()
-      return
-    }
-
-    if ((e.key === 'y' || e.key === 'Y') && !e.ctrlKey && !e.altKey) {
-      e.preventDefault()
-      doFlipY()
-      return
-    }
-
-    if ((e.key === 'p' || e.key === 'P') && !e.ctrlKey && !e.altKey) {
-      e.preventDefault()
-      placeVCC()
-      return
-    }
-
-    if ((e.key === 'g' || e.key === 'G') && !e.ctrlKey && !e.altKey) {
-      e.preventDefault()
-      if (e.shiftKey) placeGND()
-      else canvasRef.toggleGrid?.()
-      return
-    }
-
-    if ((e.key === 'r' || e.key === 'R') && !e.ctrlKey && !e.altKey) {
-      e.preventDefault()
-      doRotate(e.shiftKey ? -90 : 90)
-      return
-    }
-
-    if (e.ctrlKey && (e.key === 'd' || e.key === 'D')) {
-      e.preventDefault()
-      const ms = $multiSelection
-      if (ms.length > 1) {
-        duplicateComponents(ms.filter(s => s.type === 'component').map(s => s.id))
-      } else if ($selection?.type === 'component') {
-        duplicateComponent($selection.id)
-      }
-      return
-    }
-
-    if (e.key === 'Delete' || e.key === 'Backspace') {
-      doDelete()
-      return
-    }
-
-    const MAP = { v: 'select', V: 'select', w: 'wire', W: 'wire', l: 'label', L: 'label', t: 'label', T: 'label' }
-    if (MAP[e.key]) { setTool(MAP[e.key]); return }
-    if (e.key === 'Escape') { setTool('select'); return }
-    if ((e.key === 'f' || e.key === 'F') && !e.shiftKey) canvasRef.fitView?.()
-    if (e.key === 'm' || e.key === 'M') canvasRef.toggleMinimap?.()
-  }
+  import { createAppKeyHandler } from '$lib/services/app-shortcuts.js'
+  const onKeyDown = createAppKeyHandler({
+    openQuickPalette: () => { showQuickPalette = true },
+    toggleShortcuts: () => { showShortcuts = !showShortcuts },
+    closeAllModals: () => {
+      showShortcuts = false; showStats = false; showERCModal = false
+      showCodeGenModal = false; showWokwiModal = false; showQuickPalette = false
+    },
+    selectAll, doFlipX, doFlipY, placeVCC, placeGND, doRotate, doDelete, setTool,
+    getCanvasRef: () => canvasRef
+  })
 
   function handleDrop(compId, cx, cy) { canvasRef.handleDrop?.(compId, cx, cy) }
 
@@ -853,99 +522,23 @@
     {/if}
   </div>
 
-  <!-- Feature Modals -->
-  <StatsModal bind:show={showStats} {statsData} on:close={() => showStats = false} />
-  <HelpModal bind:show={showShortcuts} on:close={() => showShortcuts = false} />
-
-  <ERCModal
-    bind:show={showERCModal}
-    {ercResult}
-    on:selectwire={e => {
-      selection.set({ id: e.detail, type: 'wire' })
-      showERCModal = false
-    }}
-    on:selectcomp={e => {
-      selection.set({ id: e.detail, type: 'component' })
-      showERCModal = false
-    }}
+  <AppModals
+    bind:showStats {statsData}
+    bind:showShortcuts
+    bind:showERCModal {ercResult}
+    bind:showCodeGenModal
+    bind:showWokwiModal
+    bind:showQuickPalette
+    bind:showBomModal
+    bind:showSnapshotModal
+    bind:showDiffModal
+    bind:diffInitialSnapshotId
+    bind:showCustomCompModal
+    bind:showScopeModal
+    bind:showCalcModal
+    bind:showSnippetsModal
+    bind:showPinoutModal
+    {projectName} {canvasRef} {flash} {handleQuickAction} {insertCircuitSnippet}
   />
-
-  <CodeGenModal
-    bind:show={showCodeGenModal}
-    components={$compsStore}
-    wires={$wiresStore}
-    {projectName}
-  />
-
-  <WokwiModal
-    bind:show={showWokwiModal}
-    components={$compsStore}
-    wires={$wiresStore}
-    {projectName}
-  />
-
-  <QuickPaletteModal
-    bind:show={showQuickPalette}
-    canvasCenter={canvasRef.getViewCenter?.() || { x: 400, y: 300 }}
-    on:added={() => flash('Komponen ditambahkan ke kanvas ✓')}
-    on:action={handleQuickAction}
-  />
-
-  <DialogModal />
-
-  {#if $is3dViewerOpen}
-    {#await import('$lib/components/Pcb3dViewerModal.svelte') then { default: Pcb3dViewerModal }}
-      <Pcb3dViewerModal onClose={() => is3dViewerOpen.set(false)} />
-    {/await}
-  {/if}
-
-  {#if $isSerialMonitorOpen}
-    {#await import('$lib/components/SerialMonitorModal.svelte') then { default: SerialMonitorModal }}
-      <SerialMonitorModal onClose={() => isSerialMonitorOpen.set(false)} />
-    {/await}
-  {/if}
-
-  {#if showBomModal}
-    {#await import('$lib/components/BomCostEstimatorModal.svelte') then { default: BomCostEstimatorModal }}
-      <BomCostEstimatorModal bind:show={showBomModal} {projectName} />
-    {/await}
-  {/if}
-
-  <!-- 📜 Project Version History & Snapshots Modal -->
-  <VersionHistoryModal
-    bind:show={showSnapshotModal}
-    {projectName}
-    on:restored={e => flash(`Proyek berhasil dipulihkan ke: ${e.detail} ✓`)}
-    on:open-diff={e => { diffInitialSnapshotId = e.detail; showDiffModal = true }}
-  />
-
-  <!-- 🔍 Schematic Revision Diff & Visual Snapshot Comparison Modal -->
-  <SchematicDiffModal
-    bind:show={showDiffModal}
-    {projectName}
-    initialSnapshotId={diffInitialSnapshotId}
-    on:restored={e => flash(`Proyek berhasil dipulihkan ke: ${e.detail} ✓`)}
-  />
-
-  <!-- 🛠️ Custom Component Builder (EELib Studio) Modal -->
-  <CustomComponentModal
-    bind:show={showCustomCompModal}
-    on:created={() => flash('Komponen kustom baru berhasil disimpan ke EELib ✓')}
-  />
-
-  <!-- ⚡ 2-Channel Virtual Oscilloscope Modal -->
-  <OscilloscopeModal bind:show={showScopeModal} />
-
-  <!-- 🧮 Interactive Electronics Engineering Calculator Modal -->
-  <EngineeringCalcModal bind:show={showCalcModal} />
-
-  <!-- 🧩 Reusable Sub-Circuit Modular Snippets Modal -->
-  <CircuitSnippetsModal
-    bind:show={showSnippetsModal}
-    on:insert-snippet={e => insertCircuitSnippet(e.detail)}
-  />
-
-  <!-- 📌 Interactive MCU Pinout & GPIO Cheat Sheet Modal -->
-  <PinoutCheatSheetModal bind:show={showPinoutModal} />
 </div>
 
