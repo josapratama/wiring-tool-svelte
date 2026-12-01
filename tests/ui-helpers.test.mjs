@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { get } from 'svelte/store'
 import { computeProbeHover, computeHighlightedWires, computeRubberBandSelection, parseResistanceOhms } from '../src/lib/engine/canvas-probes.js'
-import { pcbModalRequest, autoSaveStatus, sheets, activeSheetId, addSheet, switchSheet, renameSheet, deleteSheet, pushHistory, jumpToHistorySteps, clearHistoryStack, historyMeta } from '../src/lib/store/diagram.js'
+import { pcbModalRequest, autoSaveStatus, sheets, activeSheetId, addSheet, switchSheet, renameSheet, deleteSheet, pushHistory, jumpToHistorySteps, clearHistoryStack, historyMeta, getDiagram, loadDiagram, getAllSheetsMerged, getNetlist } from '../src/lib/store/diagram.js'
 
 test('computeProbeHover reports power rails, GND, and passive drop voltages', () => {
   const comps = [
@@ -87,4 +87,20 @@ test('history jump and multi-sheet switching work cleanly', () => {
   assert.equal(get(activeSheetId), initialId)
   deleteSheet(s2)
   assert.equal(get(sheets).length, 1)
+})
+
+test('getDiagram and loadDiagram persist multi-sheet projects and merge netlists', () => {
+  const s1 = get(activeSheetId)
+  const s2 = addSheet('Sensor Stage')
+  const saved = getDiagram()
+  assert.equal(saved.sheets.length, 2)
+  assert.equal(saved.activeSheetId, s2)
+
+  loadDiagram(saved)
+  assert.equal(get(sheets).length, 2)
+  assert.equal(get(activeSheetId), s2)
+  assert.equal(typeof getAllSheetsMerged, 'function')
+  assert.ok(Array.isArray(getNetlist({ merged: true })))
+  switchSheet(s1)
+  deleteSheet(s2)
 })

@@ -51,6 +51,9 @@
           />
         {:else}
           <span class="sheet-name">📄 {s.name}</span>
+          {#if $activeSheetId !== s.id && (s.components?.length || 0) > 0}
+            <span class="sheet-count">{s.components.length}</span>
+          {/if}
         {/if}
 
         {#if $sheets.length > 1}
@@ -67,6 +70,11 @@
   <button class="sheet-add-btn" on:click={() => addSheet()} title="Tambah Halaman Skematik Baru">
     + Sheet
   </button>
+  {#if $sheets.length > 1}
+    <button class="sheet-add-btn" on:click={() => window.print()} title="Cetak Sheet Aktif (Ctrl+P)">
+      🖨️ Cetak
+    </button>
+  {/if}
 </div>
 
 <style>
@@ -130,6 +138,13 @@
     padding: 0 2px;
   }
   .sheet-del-btn:hover { color: #f87171; }
+  .sheet-count {
+    font-size: 9.5px;
+    padding: 0 5px;
+    border-radius: 999px;
+    background: #1e293b;
+    color: #94a3b8;
+  }
   .sheet-add-btn {
     background: transparent;
     border: 1px dashed #334155;

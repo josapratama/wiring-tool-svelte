@@ -9,7 +9,7 @@ export const sheets = writable([
 ]);
 export const activeSheetId = writable("sheet-1");
 
-function saveCurrentToActiveSheet() {
+export function saveCurrentToActiveSheet() {
   const curId = get(activeSheetId);
   const curComps = get(components).map(strip);
   const curWires = get(wires);
@@ -21,6 +21,36 @@ function saveCurrentToActiveSheet() {
         : s
     )
   );
+}
+
+export function getAllSheetsSnapshot() {
+  saveCurrentToActiveSheet();
+  return {
+    sheets: get(sheets),
+    activeSheetId: get(activeSheetId)
+  };
+}
+
+export function getAllSheetsMerged() {
+  const { sheets: all } = getAllSheetsSnapshot();
+  return {
+    components: all.flatMap((s) => s.components ?? []),
+    wires: all.flatMap((s) => s.wires ?? []),
+    labels: all.flatMap((s) => s.labels ?? [])
+  };
+}
+
+export function resetSheets(initialComps = [], initialWires = [], initialLabels = []) {
+  sheets.set([
+    {
+      id: "sheet-1",
+      name: "Sheet 1 (Utama)",
+      components: initialComps.map(strip),
+      wires: initialWires,
+      labels: initialLabels
+    }
+  ]);
+  activeSheetId.set("sheet-1");
 }
 
 export function switchSheet(targetId) {

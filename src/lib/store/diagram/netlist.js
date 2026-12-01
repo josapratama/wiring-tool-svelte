@@ -7,12 +7,14 @@ import {
   highlightedWireIds, activeHighlightedNet, autoSaveStatus,
   pushHistory, clearHistoryStack, attach, strip, uid, addWire,
 } from "./stores.js";
+import { sheets, activeSheetId, getAllSheetsSnapshot, getAllSheetsMerged, resetSheets } from "./sheets.js";
 
 export function clearDiagram() {
   pushHistory();
   components.set([]);
   wires.set([]);
   labels.set([]);
+  resetSheets();
   selection.set(null);
   multiSelection.set([]);
 }
@@ -37,9 +39,25 @@ export function loadDiagram(data) {
   }
   // BUG FIX #4: reset history on load, don't push to it
   clearHistoryStack();
-  components.set((data.components ?? []).map(attach));
-  wires.set(data.wires ?? []);
-  labels.set(data.labels ?? []);
+  if (Array.isArray(data.sheets) && data.sheets.length > 0) {
+    const targetId = data.activeSheetId && data.sheets.some((s) => s.id === data.activeSheetId)
+      ? data.activeSheetId
+      : data.sheets[0].id;
+    sheets.set(data.sheets);
+    activeSheetId.set(targetId);
+    const active = data.sheets.find((s) => s.id === targetId) || data.sheets[0];
+    components.set((active.components ?? []).map(attach));
+    wires.set(active.wires ?? []);
+    labels.set(active.labels ?? []);
+  } else {
+    const comps = data.components ?? [];
+    const ws = data.wires ?? [];
+    const ls = data.labels ?? [];
+    resetSheets(comps, ws, ls);
+    components.set(comps.map(attach));
+    wires.set(ws);
+    labels.set(ls);
+  }
   if (data.copperTraces) copperTraces.set(data.copperTraces);
   if (data.pcbVias || data.vias) pcbVias.set(data.pcbVias ?? data.vias ?? []);
   if (data.pcbBoardConfig) pcbBoardConfig.set(data.pcbBoardConfig);
@@ -48,11 +66,14 @@ export function loadDiagram(data) {
 }
 
 export function getDiagram() {
+  const { sheets: allSheets, activeSheetId: curSheetId } = getAllSheetsSnapshot();
   return {
     version: "2.1",
     components: get(components).map(strip),
     wires: get(wires),
     labels: get(labels),
+    sheets: allSheets,
+    activeSheetId: curSheetId,
     copperTraces: get(copperTraces),
     pcbVias: get(pcbVias),
     pcbBoardConfig: get(pcbBoardConfig),
@@ -124,9 +145,10 @@ export function getUsedPins(instanceId) {
  * Returns an array of net objects describing each wire connection:
  * { netId, label, from: {compLabel, compId, pinId}, to: {compLabel, compId, pinId}, color }
  */
-export function getNetlist() {
-  const cs = get(components);
-  const ws = get(wires);
+export function getNetlist({ merged = false } = {}) {
+  const src = merged ? getAllSheetsMerged() : { components: get(components), wires: get(wires) };
+  const cs = src.components;
+  const ws = src.wires;
   const compMap = Object.fromEntries(cs.map((c) => [c.instanceId, c]));
   return ws.map((w, i) => {
     const fc = compMap[w.fromComp];
