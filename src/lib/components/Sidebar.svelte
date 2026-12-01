@@ -569,51 +569,17 @@
   :global(.light-app) .cat-header {
     color: #475569;
   }
-  :global(.light-app) .cat-header:hover {
-    background: #f1f5f9;
-    color: #0f172a;
-  }
-  :global(.light-app) .comp-item {
-    background: #ffffff;
-    border: 1px solid #e2e8f0;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
-  }
-  :global(.light-app) .comp-item:hover {
-    background: #f0f9ff;
-    border-color: #38bdf8;
-    box-shadow: 0 2px 8px rgba(2, 132, 199, 0.12);
-  }
-  :global(.light-app) .comp-name {
-    color: #0f172a;
-  }
-  :global(.light-app) .comp-desc {
-    color: #64748b;
-  }
-  :global(.light-app) .btn-add-mini {
-    background: #f1f5f9;
-    border-color: #cbd5e1;
-    color: #0284c7;
-  }
-  :global(.light-app) .btn-add-mini:hover {
-    background: #0284c7;
-    color: #ffffff;
-    border-color: #0284c7;
-  }
-  :global(.light-app) .section-header {
-    background: #f1f5f9; color: #1e293b;
-  }
-  :global(.light-app) .part-row, :global(.light-app) .net-row {
-    background: #ffffff; border-color: #e2e8f0;
-  }
-  :global(.light-app) .part-row:hover, :global(.light-app) .net-row:hover {
-    background: #f0f9ff; border-color: #38bdf8;
-  }
-  :global(.light-app) .part-label { color: #0f172a; }
-  :global(.light-app) .net-name { color: #0f172a; }
-  :global(.light-app) .net-row.net-active {
-    background: #e0e7ff; border-color: #6366f1;
-  }
-  :global(.light-app) .library::-webkit-scrollbar-thumb {
-    background: #cbd5e1;
-  }
+  :global(.light-app) .cat-header:hover { background: #f1f5f9; color: #0f172a; }
+  :global(.light-app) .comp-item { background: #ffffff; border: 1px solid #e2e8f0; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04); }
+  :global(.light-app) .comp-item:hover { background: #f0f9ff; border-color: #38bdf8; box-shadow: 0 2px 8px rgba(2, 132, 199, 0.12); }
+  :global(.light-app) .comp-name { color: #0f172a; }
+  :global(.light-app) .comp-desc { color: #64748b; }
+  :global(.light-app) .btn-add-mini { background: #f1f5f9; border-color: #cbd5e1; color: #0284c7; }
+  :global(.light-app) .btn-add-mini:hover { background: #0284c7; color: #ffffff; border-color: #0284c7; }
+  :global(.light-app) .section-header { background: #f1f5f9; color: #1e293b; }
+  :global(.light-app) .part-row, :global(.light-app) .net-row { background: #ffffff; border-color: #e2e8f0; }
+  :global(.light-app) .part-row:hover, :global(.light-app) .net-row:hover { background: #f0f9ff; border-color: #38bdf8; }
+  :global(.light-app) .part-label, :global(.light-app) .net-name { color: #0f172a; }
+  :global(.light-app) .net-row.net-active { background: #e0e7ff; border-color: #6366f1; }
+  :global(.light-app) .library::-webkit-scrollbar-thumb { background: #cbd5e1; }
 </style>

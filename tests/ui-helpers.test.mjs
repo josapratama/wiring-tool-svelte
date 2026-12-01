@@ -2,6 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { get } from 'svelte/store'
 import { computeProbeHover, computeHighlightedWires, computeRubberBandSelection, parseResistanceOhms } from '../src/lib/engine/canvas-probes.js'
+import { findNearestE12, LED_PRESETS } from '../src/lib/engine/calc-helpers.js'
+import { syncPcbComponentsList } from '../src/lib/engine/pcb/sync-components.js'
 import { pcbModalRequest, autoSaveStatus, sheets, activeSheetId, addSheet, switchSheet, renameSheet, deleteSheet, pushHistory, jumpToHistorySteps, clearHistoryStack, historyMeta, getDiagram, loadDiagram, getAllSheetsMerged, getNetlist } from '../src/lib/store/diagram.js'
 
 test('computeProbeHover reports power rails, GND, and passive drop voltages', () => {
@@ -103,4 +105,17 @@ test('getDiagram and loadDiagram persist multi-sheet projects and merge netlists
   assert.ok(Array.isArray(getNetlist({ merged: true })))
   switchSheet(s1)
   deleteSheet(s2)
+})
+
+test('findNearestE12 and syncPcbComponentsList work cleanly', () => {
+  assert.equal(findNearestE12(205), 220)
+  assert.equal(LED_PRESETS.red.vf, 1.9)
+  const synced = syncPcbComponentsList({
+    rawComps: [{ instanceId: 'c1', id: 'resistor' }],
+    existingComponents: [],
+    boardWidthMm: 100,
+    getFootprintForComponent: () => ({ widthMm: 10, heightMm: 5 })
+  })
+  assert.equal(synced.length, 1)
+  assert.equal(synced[0].xMm, 11)
 })

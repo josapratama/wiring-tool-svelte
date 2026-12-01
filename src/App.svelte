@@ -23,7 +23,7 @@
     getAutoSave, clearAutoSave, initAutoSave,
     renderMode, toggleRenderMode, activeEditorView, setActiveEditorView,
     is3dViewerOpen, isSerialMonitorOpen, addComponent, addWire,
-    autoColorPowerRails
+    autoColorPowerRails, sheets, getAllSheetsMerged
   } from '$lib/store/diagram.js'
   import { runERC }      from '$lib/engine/erc.js'
   import { onMount }     from 'svelte'
@@ -154,8 +154,16 @@
     flash,
     showAlert
   })
-  // Reactive ERC analysis
-  $: ercResult = runERC($compsStore, $wiresStore)
+  // Reactive ERC analysis (supports multi-sheet when > 1 sheet)
+  $: ercResult = (() => {
+    const _c = $compsStore
+    const _w = $wiresStore
+    if ($sheets.length > 1) {
+      const merged = getAllSheetsMerged()
+      return runERC(merged.components, merged.wires)
+    }
+    return runERC(_c, _w)
+  })()
 
   // ── Import / Export Utilities ─────────────────────────────────────────────
   function handleMenuAction(actionEvent) {

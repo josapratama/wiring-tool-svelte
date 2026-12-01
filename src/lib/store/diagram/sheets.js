@@ -108,3 +108,22 @@ export function deleteSheet(id) {
   }
   sheets.set(remaining);
 }
+
+export function jumpToOffSheetTarget(netLabel) {
+  const targetName = String(netLabel ?? "").trim().toUpperCase();
+  if (!targetName) return null;
+  saveCurrentToActiveSheet();
+  const curId = get(activeSheetId);
+  const all = get(sheets);
+  for (const sh of all) {
+    if (sh.id === curId) continue;
+    const match = (sh.components ?? []).find(
+      (c) => c.id === "offsheet-port" && String(c.label ?? "").trim().toUpperCase() === targetName
+    );
+    if (match) {
+      switchSheet(sh.id);
+      return { sheetId: sh.id, sheetName: sh.name, compId: match.instanceId };
+    }
+  }
+  return null;
+}

@@ -39,8 +39,11 @@
     addPcbVia,
     removePcbVia,
     clearPcbVias,
-    pushHistory
+    pushHistory,
+    sheets,
+    getAllSheetsMerged
   } from '$lib/store/diagram.js'
+  import { syncPcbComponentsList } from '$lib/engine/pcb/sync-components.js'
 
   import {
     mm2px, px2mm, snapToPcbGrid, snapTo45Degrees,
@@ -190,55 +193,18 @@
     else if (req === 'gerber') showGerberInspector = true
   }
 
-  // ── Synchronize Components from Schematic ───────────────────────────────────
+  // ── Synchronize Components from Schematic (supports Multi-Sheet) ───────────
+  $: mergedSource = ($compsStore, $wiresStore, $sheets.length > 1)
+    ? getAllSheetsMerged()
+    : { components: $compsStore, wires: $wiresStore }
+
   $: {
-    const rawComps = $compsStore
-    const rawWires = $wiresStore
-    const existingMap = new Map(pcbComponents.map(c => [c.instanceId, c]))
-    
-    let curX = 6
-    let curY = 6
-    let rowMaxH = 0
-    const margin = 3
-
-    pcbComponents = rawComps.map((sc) => {
-      const existing = existingMap.get(sc.instanceId)
-      const fp = getFootprintForComponent(sc)
-
-      if (existing) {
-        return {
-          ...sc,
-          xMm: existing.xMm,
-          yMm: existing.yMm,
-          rotation: existing.rotation || 0,
-          footprint: fp
-        }
-      }
-
-      const w = fp.widthMm || 20
-      const h = fp.heightMm || 20
-
-      if (curX + w + margin > boardWidthMm - margin && curX > 6) {
-        curX = 6
-        curY += rowMaxH + 6
-        rowMaxH = 0
-      }
-
-      const compObj = {
-        ...sc,
-        xMm: Number((curX + w / 2).toFixed(2)),
-        yMm: Number((curY + h / 2).toFixed(2)),
-        rotation: 0,
-        footprint: fp
-      }
-
-      curX += w + 6
-      if (h > rowMaxH) rowMaxH = h
-
-      return compObj
+    pcbComponents = syncPcbComponentsList({
+      rawComps: mergedSource.components,
+      existingComponents: pcbComponents,
+      boardWidthMm,
+      getFootprintForComponent
     })
-
-    // Recompute ratsnest air-wires
     updateRatsnest()
   }
 
@@ -248,13 +214,14 @@
   }
 
   function updateRatsnest() {
-    ratsnestLines = generateRatsnestLines(pcbComponents, $wiresStore, copperTraces)
+    const activeWires = mergedSource?.wires ?? $wiresStore
+    ratsnestLines = generateRatsnestLines(pcbComponents, activeWires, copperTraces)
     drcResults = runPcbDrcCheck(
       { widthMm: boardWidthMm, heightMm: boardHeightMm },
       pcbComponents,
       copperTraces,
       vias,
-      $wiresStore
+      activeWires
     )
   }
 
@@ -608,31 +575,22 @@
         viasCount={vias.length}
         dimensionsCount={pcbDimensions.length}
         customTextsCount={customSilkscreenTexts.length}
-        {drcResults}
-        {bomCostEstimate}
+        {drcResults} {bomCostEstimate}
         on:close={() => showInspector = false}
         on:rotate-component={() => rotateSelectedComponent(90)}
-        on:delete-selected-trace={deleteSelectedTrace}
-        on:clear-all-traces={clearAllTraces}
-        on:clear-dimensions={() => pcbDimensions = []}
-        on:clear-texts={() => customSilkscreenTexts = []}
-        on:rip-up-net={e => handleRipUpNet(e.detail)}
-        on:toggle-teardrops={e => enableTeardrops = e.detail}
-        on:auto-arrange={autoArrangeComponents}
-        on:highlight-drc={e => highlightDrcIssue(e.detail)}
+        on:delete-selected-trace={deleteSelectedTrace} on:clear-all-traces={clearAllTraces}
+        on:clear-dimensions={() => pcbDimensions = []} on:clear-texts={() => customSilkscreenTexts = []}
+        on:rip-up-net={e => handleRipUpNet(e.detail)} on:toggle-teardrops={e => enableTeardrops = e.detail}
+        on:auto-arrange={autoArrangeComponents} on:highlight-drc={e => highlightDrcIssue(e.detail)}
         on:open-export={() => showExportModal = true}
       />
     {/if}
-
   </div>
-
   <PcbExportModals
     bind:showExportModal bind:showGerberInspector bind:showEtchModal
     {inspectedGerbers} {boardWidthMm} {boardHeightMm}
-    onExport={handleExportModalAction}
-    onDownloadZip={triggerGerberDownload}
+    onExport={handleExportModalAction} onDownloadZip={triggerGerberDownload}
     onFlash={(msg) => exportSuccessMsg = msg}
   />
-
 </div>
 

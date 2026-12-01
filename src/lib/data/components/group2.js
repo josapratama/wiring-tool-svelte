@@ -360,6 +360,18 @@ export const CATEGORIES_PART_2 = [
           { id: "12V", label: "+12V", side: "bottom", pos: 0.5, type: "power" },
         ],
       },
+      {
+        id: "offsheet-port",
+        name: "Off-Sheet Portal",
+        theme: "power",
+        isNetPort: true,
+        width: 90,
+        height: 50,
+        desc: "Konektor Sinyal Lintas-Sheet (Global Net Portal)",
+        pins: [
+          { id: "NET", label: "NET", side: "right", pos: 0.5, type: "digital" },
+        ],
+      },
     ],
   }
 ];
