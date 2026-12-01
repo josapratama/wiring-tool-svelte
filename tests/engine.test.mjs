@@ -18,6 +18,7 @@ import { routeWire, snap } from "../src/lib/engine/geometry.js";
 import { matchComponentSemantic } from "../src/lib/data/search-semantic.js";
 import { CATEGORIES } from "../src/lib/data/components-db.js";
 import { TEMPLATES } from "../src/lib/store/templates.js";
+import { buildFabricationZipBundle } from "../src/lib/services/export-service.js";
 
 test("pcb-engine unit conversions, grid snapping, and DisjointSet", () => {
   const px = mm2px(10);
@@ -87,4 +88,17 @@ test("erc, geometry, semantic search, components-db, and templates work", () => 
   assert.ok(CATEGORIES.length >= 8);
   assert.ok(Object.keys(TEMPLATES).length >= 2);
   assert.ok(matchComponentSemantic({ id: "esp32", name: "ESP32 DevKit", desc: "WiFi MCU" }, "esp32"));
+});
+
+test("buildFabricationZipBundle packages Gerber, CPL, and BOM CSV", async () => {
+  const zip = await buildFabricationZipBundle({
+    projectName: "TestBoard",
+    board: { widthMm: 80, heightMm: 60 },
+    pcbComponents: [{ id: "c1", type: "resistor", label: "R1", xMm: 20, yMm: 20, rotation: 0 }],
+  });
+  const files = Object.keys(zip.files);
+  assert.ok(files.some((f) => f.startsWith("Gerber/")));
+  assert.ok(files.includes("JLCPCB_PickAndPlace_CPL.csv"));
+  assert.ok(files.includes("JLCPCB_BOM.csv"));
+  assert.ok(files.includes("README.txt"));
 });

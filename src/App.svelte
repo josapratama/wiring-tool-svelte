@@ -1,6 +1,5 @@
 <script>
   import Canvas          from '$lib/components/Canvas.svelte'
-  import PcbLayoutView   from '$lib/components/PcbLayoutView.svelte'
   import Sidebar         from '$lib/components/Sidebar.svelte'
   import PropertiesPanel from '$lib/components/PropertiesPanel.svelte'
   import ERCModal        from '$lib/components/ERCModal.svelte'
@@ -8,8 +7,6 @@
   import WokwiModal      from '$lib/components/WokwiModal.svelte'
   import QuickPaletteModal from '$lib/components/QuickPaletteModal.svelte'
   import DialogModal     from '$lib/components/DialogModal.svelte'
-  import SerialMonitorModal from '$lib/components/SerialMonitorModal.svelte'
-  import BomCostEstimatorModal from '$lib/components/BomCostEstimatorModal.svelte'
 
   // ── Decomposed Sub-Components & Services ─────────────────────────────────
   import CadHeader from '$lib/components/header/CadHeader.svelte'
@@ -823,7 +820,9 @@
 
       <!-- CANVAS OR PCB STUDIO -->
       {#if $activeEditorView === 'pcb'}
-        <PcbLayoutView />
+        {#await import('$lib/components/PcbLayoutView.svelte') then { default: PcbLayoutView }}
+          <PcbLayoutView />
+        {/await}
       {:else}
         <Canvas bind:api={canvasRef} {isLightMode} {projectName}/>
       {/if}
@@ -900,10 +899,16 @@
   {/if}
 
   {#if $isSerialMonitorOpen}
-    <SerialMonitorModal onClose={() => isSerialMonitorOpen.set(false)} />
+    {#await import('$lib/components/SerialMonitorModal.svelte') then { default: SerialMonitorModal }}
+      <SerialMonitorModal onClose={() => isSerialMonitorOpen.set(false)} />
+    {/await}
   {/if}
 
-  <BomCostEstimatorModal bind:show={showBomModal} {projectName} />
+  {#if showBomModal}
+    {#await import('$lib/components/BomCostEstimatorModal.svelte') then { default: BomCostEstimatorModal }}
+      <BomCostEstimatorModal bind:show={showBomModal} {projectName} />
+    {/await}
+  {/if}
 
   <!-- 📜 Project Version History & Snapshots Modal -->
   <VersionHistoryModal

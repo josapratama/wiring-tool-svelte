@@ -55,6 +55,7 @@
   import GerberInspectorModal from './pcb/GerberInspectorModal.svelte'
   import PcbEtchModal from './pcb/PcbEtchModal.svelte'
   import JSZip from 'jszip'
+  import { exportFabricationZipBundle } from '$lib/services/export-service.js'
 
   const dispatch = createEventDispatcher()
 
@@ -116,9 +117,19 @@
     setTimeout(() => { if (autoRouteFeedback.includes(netId)) autoRouteFeedback = '' }, 3000)
   }
 
-  function handleExportModalAction(e) {
+  async function handleExportModalAction(e) {
     const type = e.detail
     if (type === 'gerber-zip') triggerGerberDownload()
+    else if (type === 'fabrication-zip') {
+      await exportFabricationZipBundle({
+        projectName: 'CircuitCraft',
+        board: { widthMm: boardWidthMm, heightMm: boardHeightMm },
+        pcbComponents,
+        copperTraces,
+        vias
+      })
+      exportSuccessMsg = 'Bundle Fabrikasi Lengkap (Gerber + CPL + BOM .zip) berhasil diunduh!'
+    }
     else if (type === 'inspect-gerber') triggerGerberInspection()
     else if (type === 'kicad-pcb') triggerKiCadExport()
     else if (type === 'easyeda-json') triggerEasyEdaExport()

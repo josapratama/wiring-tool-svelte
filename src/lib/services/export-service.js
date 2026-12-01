@@ -6,6 +6,11 @@ import JSZip from 'jszip'
 import { generatePlatformIOProject } from '$lib/engine/codegen.js'
 import { generateWokwiDiagram } from '$lib/engine/wokwi.js'
 import { showAlert } from '$lib/store/dialog.js'
+import {
+  generateGerberRS274X,
+  generatePickAndPlaceCplCsv,
+  estimatePcbBOMCost
+} from '$lib/engine/pcb-engine.js'
 
 export function downloadFile(content, filename, mime, isDataUrl = false) {
   const a = document.createElement('a')
@@ -647,6 +652,43 @@ export function exportMarkdownWiringGuide({
   const filename = `${cleanName}_Wiring_Guide.md`
   downloadFile(md, filename, 'text/markdown;charset=utf-8')
   return filename
+}
+
+export async function buildFabricationZipBundle({
+  projectName = 'CircuitCraft',
+  board = { widthMm: 100, heightMm: 80 },
+  pcbComponents = [],
+  copperTraces = [],
+  vias = []
+} = {}) {
+  const zip = new JSZip()
+  const gerberFolder = zip.folder('Gerber')
+  const gerbers = generateGerberRS274X(board, pcbComponents, copperTraces, vias)
+  for (const [layerName, content] of Object.entries(gerbers || {})) {
+    gerberFolder.file(layerName, String(content || ''))
+  }
+
+  const cplCsv = generatePickAndPlaceCplCsv(board, pcbComponents)
+  zip.file('JLCPCB_PickAndPlace_CPL.csv', cplCsv)
+
+  const bom = estimatePcbBOMCost(board, pcbComponents)
+  const bomRows = ['Designator,Component,Footprint,Quantity,UnitPriceUSD']
+  for (const item of bom?.items || []) {
+    bomRows.push(`"${item.designator || ''}","${item.name || ''}","${item.footprint || ''}",${item.qty || 1},${item.unitPriceUsd || 0}`)
+  }
+  zip.file('JLCPCB_BOM.csv', bomRows.join('\n'))
+  zip.file('README.txt', `Fabrication Bundle for ${projectName}\nBoard: ${board.widthMm}x${board.heightMm}mm\nIncludes: Gerber RS-274X, CPL Pick & Place, BOM CSV\n`)
+  return zip
+}
+
+export async function exportFabricationZipBundle(options = {}) {
+  const zip = await buildFabricationZipBundle(options)
+  const blob = await zip.generateAsync({ type: 'blob' })
+  const cleanName = String(options.projectName || 'CircuitCraft').replace(/[^a-zA-Z0-9_-]/g, '_')
+  const url = URL.createObjectURL(blob)
+  downloadFile(url, `${cleanName}_JLCPCB_Fabrication_Bundle.zip`, 'application/zip', true)
+  URL.revokeObjectURL(url)
+  return `${cleanName}_JLCPCB_Fabrication_Bundle.zip`
 }
 
 

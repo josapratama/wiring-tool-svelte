@@ -44,6 +44,9 @@
               <button on:click={() => selectExport('gerber-zip')} class="pcb-btn pcb-btn-pri pcb-opt-btn">
                 <span>Unduh Arsip Gerber (.zip)</span>
               </button>
+              <button on:click={() => selectExport('fabrication-zip')} class="pcb-btn pcb-btn-pri pcb-opt-btn" title="Gerber + Pick & Place CPL + BOM CSV siap upload JLCPCB">
+                <span>🏭 Bundle Fabrikasi Lengkap (.zip)</span>
+              </button>
               <button on:click={() => selectExport('inspect-gerber')} class="pcb-btn pcb-opt-btn" title="Lihat kode raw dan verifikasi 8 layer Gerber">
                 <span>🔍 Inspeksi Layer</span>
               </button>
