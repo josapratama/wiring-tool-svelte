@@ -186,6 +186,10 @@
             <span>Teks Silkscreen:</span>
             <span class="pcb-stat-val">{customTextsCount} label</span>
           </div>
+          <button on:click={() => dispatch('add-silk-stamp')} class="pcb-btn pcb-btn-full" style="margin-top: 6px;">
+            <span>🏷️</span>
+            <span>+ Cap Silkscreen Proyek</span>
+          </button>
           <button on:click={() => dispatch('clear-texts')} class="pcb-btn pcb-btn-full" style="margin-top: 6px;">
             <span>🔤</span>
             <span>Hapus Teks Silkscreen</span>

@@ -9,7 +9,8 @@
   import { pinColor }         from '$lib/data/pin-colors.js'
   import { TITLE_H, PIN_R, mcuPinSpacing } from '$lib/engine/geometry.js'
   import { activeTool, selection, pushHistory,
-           updateComponent, removeComponent, renderMode } from '$lib/store/diagram.js'
+           updateComponent, removeComponent, renderMode,
+           sheets, findOffSheetTargetName } from '$lib/store/diagram.js'
 
   export let comp
   export let selected  = false
@@ -284,6 +285,20 @@
         fill={col} stroke={used ? '#fff' : '#0d0d1a'} stroke-width={used ? 2.5 : 1.5}
         data-pin={pin?.id} data-comp={comp.instanceId}>
         <title>GND (0V Ground Flag)</title>
+      </circle>
+    {:else if comp.id === 'offsheet-port'}
+      {@const targetSheet = ($sheets, findOffSheetTargetName(comp.label))}
+      <polygon points="6,10 {comp.width - 18},10 {comp.width - 6},{comp.height/2} {comp.width - 18},{comp.height - 10} 6,{comp.height - 10}"
+        fill="rgba(14, 165, 233, 0.16)" stroke="#38bdf8" stroke-width="1.8" />
+      <text x={comp.width/2 - 5} y={comp.height/2 + 4} text-anchor="middle" fill="#e0f2fe" font-weight="700" font-size="11">{comp.label || 'NET'}</text>
+      {#if targetSheet}
+        <text x={comp.width/2} y={comp.height + 12} text-anchor="middle" fill="#38bdf8" font-weight="700" font-size="9.5">➔ {targetSheet}</text>
+      {/if}
+      <circle class="pin-dot" class:pin-compatible={isCompat} class:pin-source={isSrc} class:pin-dimmed={isDim}
+        cx={comp.width} cy={comp.height/2} r={PIN_R}
+        fill={col} stroke={used ? '#fff' : '#0d0d1a'} stroke-width={used ? 2.5 : 1.5}
+        data-pin={pin?.id} data-comp={comp.instanceId}>
+        <title>Off-Sheet Portal: {comp.label}{targetSheet ? ` (➔ ${targetSheet})` : ''}</title>
       </circle>
     {:else}
       <!-- ▲ POWER FLAG (+5V, +3.3V, +12V - Arrow pointing up, pin at bottom) -->

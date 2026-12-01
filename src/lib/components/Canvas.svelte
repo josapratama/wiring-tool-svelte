@@ -13,14 +13,11 @@
   import { createCanvasEventHandlers } from '$lib/engine/canvas-events.js'
 
   import {
-    components, wires, selection, multiSelection, activeTool,
-    addComponent, addWire, addLabel, removeWire, removeComponent,
-    updateComponent, updateWire, duplicateComponent, pushHistory,
-    rotateComponent, rotateComponents, flipComponents,
-    edaGridType, showDrawingSheet, showPowerFlow, activeHighlightedNet, getDiscoveredNets, highlightedWireIds as highlightedWireIdsStore,
-    sheetConfig, updateSheetConfig,
-    getConnectedWireIds, getUsedPins,
-    autoConnectBus, jumpToOffSheetTarget
+    components, wires, selection, multiSelection, activeTool, addComponent, addWire, addLabel,
+    removeWire, removeComponent, updateComponent, updateWire, duplicateComponent, pushHistory,
+    rotateComponent, rotateComponents, flipComponents, edaGridType, showDrawingSheet, showPowerFlow,
+    activeHighlightedNet, getDiscoveredNets, highlightedWireIds as highlightedWireIdsStore,
+    sheetConfig, updateSheetConfig, getConnectedWireIds, getUsedPins, autoConnectBus, jumpToOffSheetTarget
   } from '$lib/store/diagram.js'
 
   import { findCompDef }                     from '$lib/data/components-db.js'

@@ -43,7 +43,7 @@
     sheets,
     getAllSheetsMerged
   } from '$lib/store/diagram.js'
-  import { syncPcbComponentsList } from '$lib/engine/pcb/sync-components.js'
+  import { syncPcbComponentsList, generateProjectSilkscreenStamp } from '$lib/engine/pcb/sync-components.js'
 
   import {
     mm2px, px2mm, snapToPcbGrid, snapTo45Degrees,
@@ -580,6 +580,7 @@
         on:rotate-component={() => rotateSelectedComponent(90)}
         on:delete-selected-trace={deleteSelectedTrace} on:clear-all-traces={clearAllTraces}
         on:clear-dimensions={() => pcbDimensions = []} on:clear-texts={() => customSilkscreenTexts = []}
+        on:add-silk-stamp={() => customSilkscreenTexts = [...customSilkscreenTexts, generateProjectSilkscreenStamp()]}
         on:rip-up-net={e => handleRipUpNet(e.detail)} on:toggle-teardrops={e => enableTeardrops = e.detail}
         on:auto-arrange={autoArrangeComponents} on:highlight-drc={e => highlightDrcIssue(e.detail)}
         on:open-export={() => showExportModal = true}
