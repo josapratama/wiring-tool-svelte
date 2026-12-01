@@ -19,6 +19,7 @@ import { matchComponentSemantic } from "../src/lib/data/search-semantic.js";
 import { CATEGORIES } from "../src/lib/data/components-db.js";
 import { TEMPLATES } from "../src/lib/store/templates.js";
 import { buildFabricationZipBundle } from "../src/lib/services/export-service.js";
+import { validateDiagramJson } from "../src/lib/store/diagram.js";
 
 test("pcb-engine unit conversions, grid snapping, and DisjointSet", () => {
   const px = mm2px(10);
@@ -101,4 +102,10 @@ test("buildFabricationZipBundle packages Gerber, CPL, and BOM CSV", async () => 
   assert.ok(files.includes("JLCPCB_PickAndPlace_CPL.csv"));
   assert.ok(files.includes("JLCPCB_BOM.csv"));
   assert.ok(files.includes("README.txt"));
+});
+
+test("validateDiagramJson accepts valid projects and rejects malformed ones", () => {
+  assert.equal(validateDiagramJson({ components: [], wires: [] }).valid, true);
+  assert.equal(validateDiagramJson(null).valid, false);
+  assert.equal(validateDiagramJson({ components: "bad", wires: [] }).valid, false);
 });

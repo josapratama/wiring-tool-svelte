@@ -1,5 +1,6 @@
 <script>
   import { createEventDispatcher } from 'svelte'
+  import { activeTraceWidthMm } from '$lib/store/diagram.js'
 
   export let boardWidthMm = 100
   export let boardHeightMm = 80
@@ -70,6 +71,27 @@
             <input type="checkbox" bind:checked={includeMountHoles} class="pcb-chk" />
             <span class="pcb-toggle-lbl">Aktif (4 Sudut)</span>
           </label>
+        </div>
+      </div>
+
+      <div style="margin-top: 8px;">
+        <span class="pcb-field-lbl" style="display: block; margin-bottom: 4px;">Preset Design Rule (Lebar Jalur)</span>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 4px;">
+          {#each [
+            { label: 'JLCPCB 0.25mm', width: 0.25 },
+            { label: 'Std 0.40mm', width: 0.40 },
+            { label: 'DIY Etch 0.80mm', width: 0.80 },
+            { label: 'Power 1.20mm', width: 1.20 }
+          ] as preset}
+            <button
+              type="button"
+              on:click={() => activeTraceWidthMm.set(preset.width)}
+              class="pcb-btn"
+              style={`font-size: 10px; padding: 4px 6px; ${$activeTraceWidthMm === preset.width ? 'border-color: #38bdf8; color: #38bdf8;' : ''}`}
+            >
+              {preset.label}
+            </button>
+          {/each}
         </div>
       </div>
 

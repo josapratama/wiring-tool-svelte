@@ -1,0 +1,211 @@
+  /* ── Core Studio Container ── */
+  .pcb-studio {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    width: 100%;
+    background: #090d16;
+    color: #e2e8f0;
+    user-select: none;
+    overflow: hidden;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  }
+
+  /* ── Body & Canvas ── */
+  .pcb-body {
+    flex: 1;
+    display: flex;
+    overflow: hidden;
+    position: relative;
+  }
+
+  .pcb-canvas-area {
+    flex: 1;
+    position: relative;
+    background: #060911;
+    overflow: hidden;
+    cursor: crosshair;
+  }
+
+  .pcb-svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  .pcb-comp-group {
+    cursor: grab;
+  }
+  .pcb-comp-group:active {
+    cursor: grabbing;
+  }
+  .pcb-pad-group {
+    cursor: pointer;
+  }
+  .pcb-pad-group:hover circle, .pcb-pad-group:hover rect {
+    filter: brightness(1.3);
+  }
+  .pcb-trace {
+    cursor: pointer;
+    transition: stroke 0.1s;
+  }
+  .pcb-trace:hover {
+    filter: brightness(1.4);
+  }
+
+  /* ── Floating HUD Elements ── */
+  .pcb-hud {
+    position: absolute;
+    background: rgba(15, 23, 42, 0.88);
+    backdrop-filter: blur(8px);
+    border: 1px solid rgba(51, 65, 85, 0.8);
+    border-radius: 9px;
+    padding: 6px 12px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 11.5px;
+    z-index: 10;
+  }
+
+  .pcb-hud-bottom-left {
+    bottom: 12px;
+    left: 12px;
+  }
+
+  .pcb-hud-center {
+    bottom: 12px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(5, 150, 105, 0.9);
+    border-color: #10b981;
+    color: #ffffff;
+    font-weight: 600;
+    box-shadow: 0 0 16px rgba(16, 185, 129, 0.4);
+  }
+
+  .pcb-route-warn {
+    color: #fca5a5 !important;
+    text-shadow: 0 0 6px rgba(239, 68, 68, 0.8);
+  }
+
+  .pcb-hud-top-right {
+    top: 12px;
+    right: 12px;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    padding: 8px 12px;
+  }
+
+  .pcb-trace-highlight {
+    stroke: #38bdf8 !important;
+    filter: drop-shadow(0 0 5px #38bdf8);
+  }
+
+  .pcb-hud-sep {
+    color: #475569;
+  }
+  .pcb-hud-zoom {
+    color: #94a3b8;
+  }
+
+  .pcb-drc-status {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .pcb-status-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+  }
+  .pcb-dot-ok {
+    background: #10b981;
+    box-shadow: 0 0 6px #10b981;
+  }
+  .pcb-dot-warn {
+    background: #f59e0b;
+    box-shadow: 0 0 6px #f59e0b;
+    animation: pcb-pulse 1.2s infinite;
+  }
+  @keyframes pcb-pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.5; transform: scale(0.85); }
+  }
+
+  .pcb-status-text {
+    font-weight: 700;
+    color: #f1f5f9;
+  }
+
+  .pcb-link-btn {
+    background: none;
+    border: none;
+    color: #38bdf8;
+    cursor: pointer;
+    font-size: 11.5px;
+    font-weight: 600;
+    padding: 0;
+  }
+  .pcb-link-btn:hover {
+    text-decoration: underline;
+  }
+
+  .pcb-toggle-row {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    cursor: pointer;
+    font-size: 11px;
+    color: #cbd5e1;
+  }
+  .pcb-toggle-row:hover {
+    color: #ffffff;
+  }
+  .pcb-toggle-top { color: #f87171; }
+  .pcb-toggle-bottom { color: #60a5fa; }
+  .pcb-chk {
+    cursor: pointer;
+    accent-color: #0284c7;
+  }
+
+  /* ── Auto-Router Feedback Toast ── */
+  .pcb-feedback-toast {
+    position: absolute;
+    top: 14px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(15, 23, 42, 0.92);
+    backdrop-filter: blur(8px);
+    border: 1px solid #3b82f6;
+    color: #93c5fd;
+    padding: 8px 18px;
+    border-radius: 9999px;
+    font-size: 12px;
+    font-weight: 600;
+    box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.6);
+    z-index: 100;
+    animation: pcb-toast-pop 0.2s ease-out;
+  }
+  @keyframes pcb-toast-pop {
+    from { opacity: 0; transform: translate(-50%, -10px); }
+    to { opacity: 1; transform: translate(-50%, 0); }
+  }
+
+  /* ── DRC Target Pulsing Marker ── */
+  .drc-pulsing-marker {
+    animation: drc-pulse 1s infinite alternate;
+  }
+  @keyframes drc-pulse {
+    from { opacity: 1; transform: scale(1); }
+    to { opacity: 0.6; transform: scale(1.08); }
+  }
+
+  /* ── Responsive Styling ── */
+  @media (max-width: 768px) {
+    .pcb-hud-top-right {
+      display: none;
+    }
+  }

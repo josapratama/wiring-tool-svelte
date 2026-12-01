@@ -17,7 +17,24 @@ export function clearDiagram() {
   multiSelection.set([]);
 }
 
+export function validateDiagramJson(data) {
+  if (!data || typeof data !== "object" || Array.isArray(data)) {
+    return { valid: false, error: "Format file proyek harus berupa objek JSON." };
+  }
+  if (data.components !== undefined && !Array.isArray(data.components)) {
+    return { valid: false, error: "Properti 'components' harus berupa array." };
+  }
+  if (data.wires !== undefined && !Array.isArray(data.wires)) {
+    return { valid: false, error: "Properti 'wires' harus berupa array." };
+  }
+  return { valid: true };
+}
+
 export function loadDiagram(data) {
+  const check = validateDiagramJson(data);
+  if (!check.valid) {
+    throw new Error(check.error);
+  }
   // BUG FIX #4: reset history on load, don't push to it
   clearHistoryStack();
   components.set((data.components ?? []).map(attach));

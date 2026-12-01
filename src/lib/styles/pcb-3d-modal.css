@@ -1,0 +1,286 @@
+  .p3d-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(3, 7, 18, 0.85);
+    backdrop-filter: blur(8px);
+    z-index: 2000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    animation: p3d-fade-in 0.2s ease-out;
+  }
+  @keyframes p3d-fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+
+  .p3d-modal {
+    background: #0b1120;
+    border: 1px solid #1e293b;
+    border-radius: 16px;
+    width: 100%;
+    max-width: 1400px;
+    height: 90vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    box-shadow: 0 25px 60px -15px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(255, 255, 255, 0.05);
+  }
+
+  .p3d-header {
+    height: 64px;
+    padding: 0 24px;
+    background: #0f172a;
+    border-bottom: 1px solid #1e293b;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-shrink: 0;
+  }
+
+  .p3d-title-group {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .p3d-logo-icon {
+    font-size: 26px;
+  }
+  .p3d-title {
+    font-size: 16px;
+    font-weight: 700;
+    color: #ffffff;
+    margin: 0;
+    letter-spacing: -0.01em;
+  }
+  .p3d-subtitle {
+    font-size: 12px;
+    color: #94a3b8;
+    margin: 2px 0 0 0;
+  }
+
+  .p3d-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .p3d-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 14px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .p3d-btn-action {
+    background: #1e293b;
+    color: #e2e8f0;
+    border: 1px solid #334155;
+  }
+  .p3d-btn-action:hover {
+    background: #2563eb;
+    border-color: #3b82f6;
+    color: #ffffff;
+    transform: translateY(-1px);
+  }
+  .p3d-btn-close {
+    background: transparent;
+    border: none;
+    color: #94a3b8;
+    font-size: 20px;
+    width: 36px;
+    height: 36px;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .p3d-btn-close:hover {
+    background: rgba(239, 68, 68, 0.2);
+    color: #ef4444;
+  }
+
+  .p3d-body {
+    position: relative;
+    flex: 1;
+    overflow: hidden;
+    background: #050811;
+  }
+
+  .p3d-canvas-wrap {
+    width: 100%;
+    height: 100%;
+    cursor: grab;
+  }
+  .p3d-canvas-wrap:active {
+    cursor: grabbing;
+  }
+
+  /* ── Floating HUD Overlays ── */
+  .p3d-hud {
+    position: absolute;
+    top: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    z-index: 10;
+    pointer-events: none;
+  }
+  .p3d-hud-left {
+    left: 16px;
+  }
+  .p3d-hud-right {
+    right: 16px;
+  }
+
+  .p3d-hud-card {
+    pointer-events: auto;
+    background: rgba(15, 23, 42, 0.88);
+    backdrop-filter: blur(12px);
+    border: 1px solid rgba(51, 65, 85, 0.7);
+    border-radius: 12px;
+    padding: 12px 14px;
+    width: 200px;
+    box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .p3d-hud-title {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #94a3b8;
+  }
+
+  /* Color Picker Dots */
+  .p3d-color-picker {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .p3d-color-dot {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    border: 2px solid transparent;
+    cursor: pointer;
+    transition: transform 0.15s ease, border-color 0.15s ease;
+  }
+  .p3d-color-dot:hover {
+    transform: scale(1.15);
+  }
+  .p3d-color-dot.active {
+    border-color: #ffffff;
+    box-shadow: 0 0 10px rgba(255, 255, 255, 0.5);
+    transform: scale(1.1);
+  }
+
+  /* Button Grid */
+  .p3d-btn-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+  .p3d-mini-btn {
+    background: #1e293b;
+    border: 1px solid #334155;
+    color: #cbd5e1;
+    font-size: 11px;
+    padding: 5px 8px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    text-align: center;
+  }
+  .p3d-mini-btn:hover {
+    background: #3b82f6;
+    border-color: #60a5fa;
+    color: #ffffff;
+  }
+
+  /* Slider Row */
+  .p3d-slider-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .p3d-slider {
+    flex: 1;
+    accent-color: #3b82f6;
+    height: 4px;
+    border-radius: 2px;
+    cursor: pointer;
+  }
+  .p3d-val-badge {
+    font-size: 11px;
+    font-weight: 700;
+    color: #38bdf8;
+    font-family: monospace;
+    min-width: 38px;
+  }
+
+  /* Toggle Row */
+  .p3d-toggle-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: #cbd5e1;
+    cursor: pointer;
+    user-select: none;
+  }
+  .p3d-chk {
+    accent-color: #3b82f6;
+    width: 14px;
+    height: 14px;
+    cursor: pointer;
+  }
+  .p3d-chk-lbl {
+    flex: 1;
+  }
+
+  /* Stats Card */
+  .p3d-stat-item {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    color: #94a3b8;
+  }
+  .p3d-stat-item strong {
+    color: #f1f5f9;
+  }
+
+  /* Bottom Tip Bar */
+  .p3d-bottom-bar {
+    position: absolute;
+    bottom: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(15, 23, 42, 0.8);
+    backdrop-filter: blur(8px);
+    border: 1px solid rgba(51, 65, 85, 0.5);
+    border-radius: 9999px;
+    padding: 6px 18px;
+    pointer-events: none;
+  }
+  .p3d-tip {
+    font-size: 11px;
+    color: #94a3b8;
+  }
+  .p3d-tip strong {
+    color: #e2e8f0;
+  }
+
+  @media (max-width: 1024px) {
+    .p3d-hud {
+      display: none;
+    }
+  }
