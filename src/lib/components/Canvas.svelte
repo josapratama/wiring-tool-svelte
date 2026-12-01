@@ -20,7 +20,7 @@
     edaGridType, showDrawingSheet, showPowerFlow, activeHighlightedNet, getDiscoveredNets, highlightedWireIds as highlightedWireIdsStore,
     sheetConfig, updateSheetConfig,
     getConnectedWireIds, getUsedPins,
-    autoConnectBus
+    autoConnectBus, jumpToOffSheetTarget
   } from '$lib/store/diagram.js'
 
   import { findCompDef }                     from '$lib/data/components-db.js'
@@ -386,6 +386,14 @@
   $: if (!inlineEditId) _prevInlineEditId = null
 
   function onNodeDblClick({ detail: { comp } }) {
+    if (comp.id === 'offsheet-port') {
+      const hit = jumpToOffSheetTarget(comp.label)
+      if (hit) {
+        flashStatus(`➔ Pindah ke ${hit.sheetName} (${comp.label})`)
+        setTimeout(() => panToComponent(hit.compId), 60)
+        return
+      }
+    }
     if (comp.theme === 'switch' || comp.id?.includes('switch') || comp.id?.includes('button')) {
       const nextState = comp.state === 'closed' ? 'open' : 'closed'
       updateComponent(comp.instanceId, { state: nextState })

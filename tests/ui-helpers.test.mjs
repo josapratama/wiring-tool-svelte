@@ -3,8 +3,8 @@ import assert from 'node:assert/strict'
 import { get } from 'svelte/store'
 import { computeProbeHover, computeHighlightedWires, computeRubberBandSelection, parseResistanceOhms } from '../src/lib/engine/canvas-probes.js'
 import { findNearestE12, LED_PRESETS } from '../src/lib/engine/calc-helpers.js'
-import { syncPcbComponentsList } from '../src/lib/engine/pcb/sync-components.js'
-import { pcbModalRequest, autoSaveStatus, sheets, activeSheetId, addSheet, switchSheet, renameSheet, deleteSheet, pushHistory, jumpToHistorySteps, clearHistoryStack, historyMeta, getDiagram, loadDiagram, getAllSheetsMerged, getNetlist } from '../src/lib/store/diagram.js'
+import { syncPcbComponentsList, generateProjectSilkscreenStamp } from '../src/lib/engine/pcb/sync-components.js'
+import { pcbModalRequest, autoSaveStatus, sheets, activeSheetId, addSheet, switchSheet, renameSheet, deleteSheet, pushHistory, jumpToHistorySteps, clearHistoryStack, historyMeta, getDiagram, loadDiagram, getAllSheetsMerged, getNetlist, jumpToOffSheetTarget, findOffSheetTargetName, addComponent } from '../src/lib/store/diagram.js'
 
 test('computeProbeHover reports power rails, GND, and passive drop voltages', () => {
   const comps = [
@@ -118,4 +118,23 @@ test('findNearestE12 and syncPcbComponentsList work cleanly', () => {
   })
   assert.equal(synced.length, 1)
   assert.equal(synced[0].xMm, 11)
+
+  const stamp = generateProjectSilkscreenStamp('ESP32 Sensor', 'rev2')
+  assert.match(stamp.text, /ESP32 Sensor · rev2/)
+})
+
+test('off-sheet portal jump switches to matching sheet', () => {
+  const s1 = get(activeSheetId)
+  addComponent({ id: 'offsheet-port', label: 'UART_TX', x: 50, y: 50, width: 90, height: 50, pins: [] })
+  const s2 = addSheet('Target Sheet')
+  addComponent({ id: 'offsheet-port', label: 'UART_TX', x: 80, y: 80, width: 90, height: 50, pins: [] })
+
+  switchSheet(s1)
+  assert.equal(findOffSheetTargetName('UART_TX'), 'Target Sheet')
+  const hit = jumpToOffSheetTarget('UART_TX')
+  assert.equal(hit?.sheetId, s2)
+  assert.equal(get(activeSheetId), s2)
+
+  switchSheet(s1)
+  deleteSheet(s2)
 })

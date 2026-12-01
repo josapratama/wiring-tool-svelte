@@ -41,3 +41,16 @@ export function syncPcbComponentsList({ rawComps, existingComponents, boardWidth
     return compObj;
   });
 }
+
+export function generateProjectSilkscreenStamp(projectName = 'WireTool PCB', rev = 'v1.0') {
+  const clean = String(projectName || 'WireTool PCB').trim().slice(0, 28);
+  const dateStr = new Date().toISOString().slice(0, 10);
+  return {
+    id: `silk_${Date.now()}`,
+    text: `${clean} · ${rev} · ${dateStr}`,
+    xMm: 10,
+    yMm: 74,
+    layer: 'top',
+    sizeMm: 1.4
+  };
+}
