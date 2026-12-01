@@ -1,0 +1,64 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { get } from 'svelte/store'
+import { computeProbeHover, computeHighlightedWires, computeRubberBandSelection } from '../src/lib/engine/canvas-probes.js'
+import { pcbModalRequest, autoSaveStatus } from '../src/lib/store/diagram.js'
+
+test('computeProbeHover reports power rails, GND, and passive drop voltages', () => {
+  const comps = [
+    { instanceId: 'c1', id: 'vcc-flag', label: '+5V', x: 100, y: 100, width: 40, height: 40, pins: [{ id: 'p1', label: '5V', type: 'power', side: 'left', pos: 0.5 }] },
+    { instanceId: 'c2', id: 'gnd-flag', label: 'GND', x: 300, y: 100, width: 40, height: 40, pins: [{ id: 'p1', label: 'GND', type: 'gnd', side: 'left', pos: 0.5 }] },
+    { instanceId: 'c3', id: 'led-red', label: 'LED1', x: 500, y: 100, width: 40, height: 40, pins: [{ id: 'A', label: 'Anode', type: 'digital', side: 'left', pos: 0.5 }] },
+  ]
+  const wires = [{ id: 'w1', fromComp: 'c1', fromPin: 'p1', toComp: 'c3', toPin: 'A', label: 'LED_A' }]
+  const evt = { clientX: 50, clientY: 60 }
+
+  const vccProbe = computeProbeHover(evt, { x: 100, y: 140 }, comps, wires)
+  assert.equal(vccProbe?.voltage, '+5.00 V')
+
+  const gndProbe = computeProbeHover(evt, { x: 300, y: 140 }, comps, wires)
+  assert.equal(gndProbe?.voltage, '0.00 V')
+
+  const ledProbe = computeProbeHover(evt, { x: 500, y: 140 }, comps, wires)
+  assert.equal(ledProbe?.voltage, '~2.10 V (Drop)')
+  assert.match(ledProbe?.state ?? '', /CONDUCTING/)
+})
+
+test('computeHighlightedWires collects selection, net, and wireStart wires', () => {
+  const ws = [
+    { id: 'w1', fromComp: 'c1', fromPin: 'p1', toComp: 'c2', toPin: 'p1' },
+    { id: 'w2', fromComp: 'c2', fromPin: 'p2', toComp: 'c3', toPin: 'p1' },
+  ]
+  const ids = computeHighlightedWires({
+    ws,
+    highlightedWireIdsStore: ['w0'],
+    selection: { id: 'c1', type: 'component' },
+    activeHighlightedNet: null,
+    getDiscoveredNets: () => [],
+    wireStart: null
+  })
+  assert.equal(ids.has('w0'), true)
+  assert.equal(ids.has('w1'), true)
+  assert.equal(ids.has('w2'), false)
+})
+
+test('computeRubberBandSelection selects enclosed components', () => {
+  const comps = [
+    { instanceId: 'c1', x: 10, y: 10, width: 40, height: 40, pins: [] },
+    { instanceId: 'c2', x: 500, y: 500, width: 40, height: 40, pins: [] },
+  ]
+  const hits = computeRubberBandSelection({ x: 0, y: 0, w: 100, h: 100 }, comps, [])
+  assert.deepEqual(hits, [{ id: 'c1', type: 'component' }])
+})
+
+test('pcbModalRequest and autoSaveStatus stores update cleanly', () => {
+  pcbModalRequest.set('export')
+  assert.equal(get(pcbModalRequest), 'export')
+  pcbModalRequest.set(null)
+  assert.equal(get(pcbModalRequest), null)
+
+  autoSaveStatus.set('saving')
+  assert.equal(get(autoSaveStatus), 'saving')
+  autoSaveStatus.set('saved')
+  assert.equal(get(autoSaveStatus), 'saved')
+})

@@ -1,27 +1,21 @@
 <script>
   import '$lib/styles/canvas.css'
-  /**
-   * Canvas v2 — all bugs fixed, all features implemented:
-   * Bug fixes: #1 scale prop, #2 unified formula, #3 dup wire,
-   *            #4 history reset, #5 path midpoint, #6 alt+pan
-   * Features: multi-select, duplicate, auto-label, snap-to-pin,
-   *           minimap, context menu, arrow nudge
-   */
   import { onMount } from 'svelte'
   import CompNode    from './CompNode.svelte'
   import WireLayer   from './WireLayer.svelte'
   import CanvasSvgDefs from './canvas/CanvasSvgDefs.svelte'
   import CanvasDrawingSheet from './canvas/CanvasDrawingSheet.svelte'
-  import { computeRubberBandSelection, computeProbeHover, computePinHoverHud } from '$lib/engine/canvas-probes.js'
+  import CanvasLabels from './canvas/CanvasLabels.svelte'
+  import { computeRubberBandSelection, computeProbeHover, computePinHoverHud, computeHighlightedWires } from '$lib/engine/canvas-probes.js'
   import CanvasStatusOverlays from './canvas/CanvasStatusOverlays.svelte'
   import { executeCanvasCtxAction, handleCanvasKeyDown } from '$lib/engine/canvas-ctx.js'
   import { computeBoundsViewport, editSheetTitlePrompt, createTouchHandlers, quickPlaceCanvasComp, panToCanvasComp } from '$lib/engine/canvas-viewport.js'
   import { createCanvasEventHandlers } from '$lib/engine/canvas-events.js'
 
   import {
-    components, wires, labels, selection, multiSelection, activeTool,
-    addComponent, addWire, addLabel, removeLabel, removeWire, removeComponent,
-    updateLabel, updateComponent, updateWire, duplicateComponent, pushHistory,
+    components, wires, selection, multiSelection, activeTool,
+    addComponent, addWire, addLabel, removeWire, removeComponent,
+    updateComponent, updateWire, duplicateComponent, pushHistory,
     rotateComponent, rotateComponents, flipComponents,
     edaGridType, showDrawingSheet, showPowerFlow, activeHighlightedNet, getDiscoveredNets, highlightedWireIds as highlightedWireIdsStore,
     sheetConfig, updateSheetConfig,
@@ -177,7 +171,7 @@
     } else {
       snapTarget = null
     }
-    probeHover = $showPowerFlow ? computeProbeHover(e, w, $components) : null
+    probeHover = $showPowerFlow ? computeProbeHover(e, w, $components, $wires) : null
     pinHoverHud = (!wireStart && !selBox?.active && !$showPowerFlow)
       ? computePinHoverHud(e, w, $components, $wires)
       : null
@@ -336,73 +330,24 @@
   function cancelWire() { wireStart = null; snapTarget = null }
 
   // ── Net Highlighting & Connection Glow ──────────────────
-  $: effectiveHighlightedWires = (() => {
-    const ws = $wires
-    const ids = new Set($highlightedWireIdsStore)
-    const selWireId = $selection?.type === 'wire' ? $selection.id : null
-    const selCompId = $selection?.type === 'component' ? $selection.id : null
-
-    if ($activeHighlightedNet) {
-      const discNets = getDiscoveredNets()
-      const match = discNets.find(n => n.name === $activeHighlightedNet)
-      if (match) {
-        match.wires.forEach(w => ids.add(w.id))
-      }
-    }
-
-    if (selWireId) {
-      ids.add(selWireId)
-      const selWire = ws.find(w => w.id === selWireId)
-      if (selWire) {
-        ws.forEach(w => {
-          if ((w.fromComp === selWire.fromComp && w.fromPin === selWire.fromPin) ||
-              (w.toComp === selWire.fromComp && w.toPin === selWire.fromPin) ||
-              (w.fromComp === selWire.toComp && w.fromPin === selWire.toPin) ||
-              (w.toComp === selWire.toComp && w.toPin === selWire.toPin)) {
-            ids.add(w.id)
-          }
-        })
-      }
-    } else if (selCompId) {
-      ws.forEach(w => {
-        if (w.fromComp === selCompId || w.toComp === selCompId) {
-          ids.add(w.id)
-        }
-      })
-    }
-
-    if (wireStart) {
-      ws.forEach(w => {
-        if ((w.fromComp === wireStart.comp.instanceId && w.fromPin === wireStart.pinId) ||
-            (w.toComp === wireStart.comp.instanceId && w.toPin === wireStart.pinId)) {
-          ids.add(w.id)
-        }
-      })
-    }
-    return ids
-  })()
+  $: effectiveHighlightedWires = computeHighlightedWires({
+    ws: $wires,
+    highlightedWireIdsStore: $highlightedWireIdsStore,
+    selection: $selection,
+    activeHighlightedNet: $activeHighlightedNet,
+    getDiscoveredNets,
+    wireStart
+  })
 
   export function selectWire(id) {
     selection.set({ id, type: 'wire' })
     const w = $wires.find(wire => wire.id === id)
-    if (w) {
-      const fc = $components.find(c => c.instanceId === w.fromComp)
-      if (fc && containerEl) {
-        const cw = containerEl.offsetWidth || canvasW
-        const ch = containerEl.offsetHeight || canvasH
-        setViewport(cw / 2 - fc.x * vscale, ch / 2 - fc.y * vscale, vscale)
-      }
-    }
+    if (w) panToComponent(w.fromComp)
   }
 
   export function selectComponent(id) {
     selection.set({ id, type: 'component' })
-    const c = $components.find(comp => comp.instanceId === id)
-    if (c && containerEl) {
-      const cw = containerEl.offsetWidth || canvasW
-      const ch = containerEl.offsetHeight || canvasH
-      setViewport(cw / 2 - (c.x + c.width / 2) * vscale, ch / 2 - (c.y + c.height / 2) * vscale, vscale)
-    }
+    panToComponent(id)
   }
 
   // ── Feature #5: Used pins per component ───────────────
@@ -586,43 +531,7 @@
       <WireLayer components={$components} {previewData} {wireColor} snapTargetPin={snapTarget} highlightedWireIds={effectiveHighlightedWires} scale={svgVscale}/>
 
       <!-- Labels -->
-      {#each $labels as lbl (lbl.id)}
-        {@const sel = $selection?.id === lbl.id}
-        <!-- svelte-ignore a11y-no-static-element-interactions -->
-        <text
-          x={lbl.x} y={lbl.y}
-          font-size={lbl.fontSize ?? 14}
-          fill={lbl.color ?? '#facc15'}
-          font-weight="600"
-          font-family="-apple-system, sans-serif"
-          class="lbl-node"
-          class:lbl-sel={sel}
-          on:mousedown={(e) => {
-            if ($activeTool==='delete') { removeLabel(lbl.id); return }
-            selection.set({ id:lbl.id, type:'label' })
-            e.stopPropagation()
-            // Feature: drag label directly on canvas
-            if ($activeTool === 'select') {
-              const startX = e.clientX, startY = e.clientY
-              const origX = lbl.x, origY = lbl.y
-              let moved = false
-              function onLblMove(me) {
-                const dx = (me.clientX - startX) / vscale
-                const dy = (me.clientY - startY) / vscale
-                if (!moved && Math.hypot(dx, dy) > 3) { pushHistory(); moved = true }
-                if (moved) updateLabel(lbl.id, { x: snap(origX + dx), y: snap(origY + dy) })
-              }
-              function onLblUp() {
-                window.removeEventListener('mousemove', onLblMove)
-                window.removeEventListener('mouseup', onLblUp)
-              }
-              window.addEventListener('mousemove', onLblMove)
-              window.addEventListener('mouseup', onLblUp)
-            }
-          }}
-          role="button" tabindex="0"
-        >{lbl.text}</text>
-      {/each}
+      <CanvasLabels {vscale} {snap} />
 
       <!-- Components -->
       {#each $components as comp (comp.instanceId)}

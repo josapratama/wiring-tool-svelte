@@ -25,22 +25,43 @@ export function computeRubberBandSelection(r, components, wires) {
   return hitList
 }
 
-export function computeProbeHover(e, w, components) {
+function findCompPin(comp, pinId) {
+  if (!comp) return null
+  if (comp.pins) {
+    const p = comp.pins.find(x => x.id === pinId)
+    if (p) return p
+  }
+  const mcu = [...(comp.mcuPinsData?.left ?? []), ...(comp.mcuPinsData?.right ?? [])]
+  return mcu.find(x => x.id === pinId) ?? { id: pinId, label: pinId, type: 'digital' }
+}
+
+export function computeProbeHover(e, w, components, wires = []) {
   const near = nearestPin(components, w.x, w.y, 22)
-  if (!near || !near.pin) return null
-  const pinType = near.pin.type || 'digital'
-  const pinLabel = near.pin.label || near.pinId
+  if (!near) return null
+  const pin = findCompPin(near.comp, near.pinId)
+  if (!pin) return null
+  const pinType = pin.type || 'digital'
+  const pinLabel = pin.label || near.pinId
+  const connected = wires.filter(
+    wr => (wr.fromComp === near.comp?.instanceId && wr.fromPin === near.pinId) ||
+          (wr.toComp === near.comp?.instanceId && wr.toPin === near.pinId)
+  )
+  const netNames = connected.map(wr => (wr.label || '').toUpperCase())
+  const isResOrLed = /resistor|led/i.test(near.comp?.id || '')
+
   let vText = '3.30 V'
   let sType = 'Digital GPIO Bus'
   let sState = 'HIGH (Logic 1)'
-  if (pinType === 'gnd' || pinLabel.toUpperCase() === 'GND') {
+  if (pinType === 'gnd' || pinLabel.toUpperCase() === 'GND' || netNames.some(n => n === 'GND')) {
     vText = '0.00 V'; sType = 'Ground Reference Rail'; sState = 'LOW (0V GND)'
-  } else if (pinLabel.includes('5V') || near.comp?.id === 'vcc-flag') {
-    vText = '+5.00 V'; sType = 'VCC Power Rail'; sState = 'ACTIVE (+5V)'
-  } else if (pinLabel.includes('3V3') || near.comp?.id === 'v33-flag') {
-    vText = '+3.30 V'; sType = 'Core VDD Power Rail'; sState = 'ACTIVE (+3.3V)'
-  } else if (near.comp?.id === 'v12-flag') {
+  } else if (pinLabel.includes('12V') || near.comp?.id === 'v12-flag' || netNames.some(n => n.includes('12V'))) {
     vText = '+12.00 V'; sType = 'Main VMAIN Power Rail'; sState = 'ACTIVE (+12V)'
+  } else if (pinLabel.includes('5V') || near.comp?.id === 'vcc-flag' || netNames.some(n => n.includes('5V') || n === 'VCC')) {
+    vText = '+5.00 V'; sType = 'VCC Power Rail'; sState = 'ACTIVE (+5V)'
+  } else if (pinLabel.includes('3V3') || near.comp?.id === 'v33-flag' || netNames.some(n => n.includes('3V3') || n.includes('3.3V'))) {
+    vText = '+3.30 V'; sType = 'Core VDD Power Rail'; sState = 'ACTIVE (+3.3V)'
+  } else if (isResOrLed) {
+    vText = '~2.10 V (Drop)'; sType = 'Passive / Load Node'; sState = connected.length ? 'CONDUCTING (~10–15 mA)' : 'FLOATING'
   } else if (pinType === 'analog') {
     vText = '1.65 V'; sType = 'ADC Analog Channel'; sState = 'DYNAMIC SIGNAL'
   } else if (pinType === 'i2c') {
@@ -58,10 +79,52 @@ export function computeProbeHover(e, w, components) {
   }
 }
 
+export function computeHighlightedWires({ ws, highlightedWireIdsStore, selection, activeHighlightedNet, getDiscoveredNets, wireStart }) {
+  const ids = new Set(highlightedWireIdsStore)
+  const selWireId = selection?.type === 'wire' ? selection.id : null
+  const selCompId = selection?.type === 'component' ? selection.id : null
+
+  if (activeHighlightedNet) {
+    const discNets = getDiscoveredNets()
+    const match = discNets.find(n => n.name === activeHighlightedNet)
+    if (match) match.wires.forEach(w => ids.add(w.id))
+  }
+
+  if (selWireId) {
+    ids.add(selWireId)
+    const selWire = ws.find(w => w.id === selWireId)
+    if (selWire) {
+      ws.forEach(w => {
+        if ((w.fromComp === selWire.fromComp && w.fromPin === selWire.fromPin) ||
+            (w.toComp === selWire.fromComp && w.toPin === selWire.fromPin) ||
+            (w.fromComp === selWire.toComp && w.fromPin === selWire.toPin) ||
+            (w.toComp === selWire.toComp && w.toPin === selWire.toPin)) {
+          ids.add(w.id)
+        }
+      })
+    }
+  } else if (selCompId) {
+    ws.forEach(w => {
+      if (w.fromComp === selCompId || w.toComp === selCompId) ids.add(w.id)
+    })
+  }
+
+  if (wireStart) {
+    ws.forEach(w => {
+      if ((w.fromComp === wireStart.comp.instanceId && w.fromPin === wireStart.pinId) ||
+          (w.toComp === wireStart.comp.instanceId && w.toPin === wireStart.pinId)) {
+        ids.add(w.id)
+      }
+    })
+  }
+  return ids
+}
+
 export function computePinHoverHud(e, w, components, wires) {
   const nearPin = nearestPin(components, w.x, w.y, 18)
-  if (!nearPin || !nearPin.pin) return null
-  const p = nearPin.pin
+  if (!nearPin) return null
+  const p = findCompPin(nearPin.comp, nearPin.pinId)
+  if (!p) return null
   const comp = nearPin.comp
   const pType = (p.type || 'digital').toLowerCase()
   const pLabel = p.label || nearPin.pinId

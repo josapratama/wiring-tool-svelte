@@ -149,6 +149,7 @@
     getCanvasRef: () => canvasRef,
     getIsLightMode: () => isLightMode,
     openBomModal: () => { showBomModal = true },
+    setShowWokwi: (v) => { showWokwiModal = v },
     flash,
     showAlert
   })

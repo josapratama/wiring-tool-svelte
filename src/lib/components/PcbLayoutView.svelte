@@ -28,6 +28,7 @@
     setDrcHighlight,
     clearDrcHighlight,
     is3dViewerOpen,
+    pcbModalRequest,
     activeEditorView,
     addCopperTrace,
     removeCopperTrace,
@@ -179,6 +180,15 @@
   let showGerberInspector = false
   let inspectedGerbers = {}
   let exportSuccessMsg = ''
+
+  $: if ($pcbModalRequest) {
+    const req = $pcbModalRequest
+    pcbModalRequest.set(null)
+    if (req === 'export') showExportModal = true
+    else if (req === 'etch') showEtchModal = true
+    else if (req === 'inspector') showInspector = true
+    else if (req === 'gerber') showGerberInspector = true
+  }
 
   // ── Synchronize Components from Schematic ───────────────────────────────────
   $: {

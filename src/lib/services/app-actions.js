@@ -3,7 +3,7 @@ import {
   loadDiagram, getDiagram, getNetlist, getBOM,
   components as compsStore, wires as wiresStore,
   sheetConfig, pcbBoardConfig, copperTraces as tracesStore, pcbVias as viasStore,
-  addComponent, addWire, pushHistory, activeEditorView, setActiveEditorView
+  addComponent, addWire, pushHistory, activeEditorView, setActiveEditorView, pcbModalRequest
 } from '$lib/store/diagram.js'
 import {
   exportDiagramSvg, exportDiagramPng, exportNetlistCsv,
@@ -160,26 +160,17 @@ export function createAppActions({ getProjectName, setProjectName, getCanvasRef,
 
   function triggerPcbExport() {
     if (get(activeEditorView) !== 'pcb') setActiveEditorView('pcb')
-    setTimeout(() => {
-      const pcbExportBtn = document.querySelector('.pcb-btn-export')
-      if (pcbExportBtn) pcbExportBtn.click()
-    }, 120)
+    pcbModalRequest.set('export')
   }
 
   function triggerPcbInspector() {
     if (get(activeEditorView) !== 'pcb') setActiveEditorView('pcb')
-    setTimeout(() => {
-      const inspectorBtn = document.querySelector('.pcb-btn-inspector')
-      if (inspectorBtn) inspectorBtn.click()
-    }, 120)
+    pcbModalRequest.set('inspector')
   }
 
   function triggerPcbEtch() {
     if (get(activeEditorView) !== 'pcb') setActiveEditorView('pcb')
-    setTimeout(() => {
-      const etchBtn = document.querySelector('.pcb-btn-etch')
-      if (etchBtn) etchBtn.click()
-    }, 120)
+    pcbModalRequest.set('etch')
   }
 
   function openSimulatorLab() {

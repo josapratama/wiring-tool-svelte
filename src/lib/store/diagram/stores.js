@@ -55,6 +55,8 @@ export const activeTraceWidthMm = writable(0.40); // 0.25, 0.40, 0.80, 1.20
 export const activeDrcHighlight = writable(null); // { xMm, yMm, code, message } | null
 export const is3dViewerOpen = writable(false);
 export const isSerialMonitorOpen = writable(false);
+export const pcbModalRequest = writable(null); // 'export' | 'etch' | 'inspector' | 'gerber' | null
+export const autoSaveStatus = writable("saved"); // 'saving' | 'saved'
 export const serialLogs = writable([
   { time: "00:00:01", type: "sys", text: "ESP32-S3 CAD Virtual Serial Terminal initialized at 115200 baud." },
   { time: "00:00:02", type: "rx", text: "[BOOT] System ready. Clock 240MHz. Flash 16MB. PSRAM 8MB." }

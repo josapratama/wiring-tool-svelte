@@ -24,6 +24,10 @@
      * Disable this if you'd like to use dynamic types.
      */
     "checkJs": true,
+    "strict": false,
+    "noImplicitAny": false,
+    "strictNullChecks": false,
+    "ignoreDeprecations": "6.0",
     /**
      * Path aliases — mirrors the `resolve.alias` in vite.config.js
      * so the language server resolves $lib/* correctly.

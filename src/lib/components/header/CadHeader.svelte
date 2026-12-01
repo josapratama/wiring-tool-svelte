@@ -1,5 +1,6 @@
 <script>
   import { createEventDispatcher } from 'svelte'
+  import { autoSaveStatus } from '$lib/store/diagram.js'
   import RibbonDropdown from './RibbonDropdown.svelte'
   import ExportDropdown from './ExportDropdown.svelte'
 
@@ -113,6 +114,9 @@
         aria-label="Nama Proyek"
       />
     </div>
+    <span class="save-pill" class:saving={$autoSaveStatus === 'saving'} title={$autoSaveStatus === 'saving' ? 'Menyimpan perubahan otomatis...' : 'Semua perubahan tersimpan di browser'}>
+      {$autoSaveStatus === 'saving' ? '⏳' : '✓'}
+    </span>
 
     <!-- CAD Mode Switcher -->
     <div class="cad-mode-switch">
@@ -537,9 +541,11 @@
   .light-cad-header .tools-dd-item:hover { background: #f1f5f9; color: #0284c7; }
   .light-cad-header .tools-dd-sub { color: #64748b; }
 
+  .save-pill { font-size: 10px; font-weight: 700; color: #4ade80; padding: 2px 6px; border-radius: 999px; background: rgba(74, 222, 128, 0.12); border: 1px solid rgba(74, 222, 128, 0.28); flex-shrink: 0; }
+  .save-pill.saving { color: #fbbf24; background: rgba(251, 191, 36, 0.12); border-color: rgba(251, 191, 36, 0.28); }
   /* Responsive Rules */
   @media (max-width: 1280px) {
-    .shortcut-tag { display: none; }
+    .shortcut-tag, .save-pill { display: none; }
     .proj-name-wrap { max-width: 105px; }
   }
   @media (max-width: 960px) {

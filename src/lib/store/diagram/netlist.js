@@ -4,7 +4,7 @@ import { MCU_PINS } from "$lib/data/mcu-pins.js";
 import {
   components, wires, labels, selection, multiSelection,
   copperTraces, pcbVias, pcbBoardConfig, sheetConfig,
-  highlightedWireIds, activeHighlightedNet,
+  highlightedWireIds, activeHighlightedNet, autoSaveStatus,
   pushHistory, clearHistoryStack, attach, strip, uid, addWire,
 } from "./stores.js";
 
@@ -67,10 +67,12 @@ let _initialized = false;
 
 function scheduleAutoSave() {
   if (!_initialized) return;
+  autoSaveStatus.set("saving");
   clearTimeout(_autoSaveTimer);
   _autoSaveTimer = setTimeout(() => {
     try {
       localStorage.setItem(LS_KEY, JSON.stringify(getDiagram()));
+      autoSaveStatus.set("saved");
     } catch (_) {}
   }, 1500);
 }
