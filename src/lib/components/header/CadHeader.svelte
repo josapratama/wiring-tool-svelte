@@ -16,22 +16,52 @@
 
   let activeRibbon = null
   let showExportMenu = false
+  let showToolsMenu = false
+
+  const TOOL_ITEMS = [
+    { event: 'open-codegen', icon: '💻', label: 'Code Generator', sub: 'Arduino C++ & PlatformIO' },
+    { event: 'open-simulator', icon: '⚡', label: 'Simulator Lab', sub: 'Virtual MCU & Circuit Runner' },
+    { event: 'open-serial', icon: '📟', label: 'Serial & MicroPython', sub: 'Web Serial & 4-CH Logic Analyzer' },
+    { event: 'open-snippets', icon: '🧩', label: 'Sub-Sirkuit Snippets', sub: 'Blok rangkaian siap pakai' },
+    { event: 'open-calc', icon: '🧮', label: 'Kalkulator Teknik', sub: 'Ohm, LED, Divider & IPC-2152' },
+    { event: 'open-pinout', icon: '📌', label: 'Pinout Cheat Sheet', sub: 'Referensi GPIO ESP32 / Arduino' },
+    { menuAction: 'open-oscilloscope', icon: '📈', label: 'Virtual Oscilloscope', sub: '2-Channel Waveform Monitor' },
+    { menuAction: 'open-stats', icon: '📊', label: 'Statistik Rangkaian', sub: 'Ringkasan komponen & koneksi' },
+    { menuAction: 'open-snapshots', icon: '🕒', label: 'Riwayat Versi', sub: 'Snapshot & Diff Skematik' },
+    { menuAction: 'open-custom-comp', icon: '🛠️', label: 'EELib Studio', sub: 'Buat komponen kustom baru' },
+  ]
 
   function toggleRibbon(menu, event) {
     if (event) event.stopPropagation()
     activeRibbon = activeRibbon === menu ? null : menu
     showExportMenu = false
+    showToolsMenu = false
   }
 
   function toggleExport(event) {
     if (event) event.stopPropagation()
     showExportMenu = !showExportMenu
     activeRibbon = null
+    showToolsMenu = false
+  }
+
+  function toggleTools(event) {
+    if (event) event.stopPropagation()
+    showToolsMenu = !showToolsMenu
+    activeRibbon = null
+    showExportMenu = false
   }
 
   export function closeAllDropdowns() {
     activeRibbon = null
     showExportMenu = false
+    showToolsMenu = false
+  }
+
+  function selectToolItem(item) {
+    showToolsMenu = false
+    if (item.menuAction) dispatch('menu-action', item.menuAction)
+    else if (item.event) dispatch(item.event)
   }
 
   function handleMenuAction(e) {
@@ -132,15 +162,13 @@
     </nav>
   </div>
 
-  <!-- Right Side: Search, Health Badge, Code, Sim, Export, Inspector Toggle -->
+  <!-- Right Side: Clean Primary Controls -->
   <div class="cad-ribbon-right">
-    <!-- Quick Component Search -->
-    <button class="btn btn-search" on:click={() => dispatch('open-quick-palette')} title="Cari & Pasang Komponen (Ctrl+K)">
-      🔍 <span class="shortcut-tag">Ctrl+K</span>
+    <button class="btn btn-search" on:click={() => dispatch('open-quick-palette')} title="Cari Komponen & Aksi Cepat (Ctrl+K)">
+      🔍 <span class="btn-text">Cari</span> <span class="shortcut-tag">Ctrl+K</span>
     </button>
 
     {#if activeEditorView === 'wiring'}
-      <!-- Electrical Rules Check Status -->
       <button class="btn btn-erc" on:click={() => dispatch('open-erc')} title="Electrical Rules Check (ERC)">
         🛡️ <span class="btn-text">ERC</span>
         <span
@@ -152,60 +180,48 @@
           {ercResult.totalCount === 0 ? '✓ OK' : ercResult.totalCount}
         </span>
       </button>
-
-      <!-- Code generator button -->
-      <button class="btn btn-code" on:click={() => dispatch('open-codegen')} title="Generate C++ / Python pin headers">
-        💻 <span class="btn-text">Code</span>
-      </button>
-
-      <!-- Simulator Lab button -->
-      <button class="btn btn-sim" on:click={() => dispatch('open-simulator')} title="Buka Virtual MCU & Circuit Simulator Lab">
-        ⚡ <span class="btn-text">Sim</span>
-      </button>
-
-      <!-- Sub-Circuit Snippets button -->
-      <button class="btn btn-sim" on:click={() => dispatch('open-snippets')} title="Pustaka Blok Sub-Sirkuit Siap Pakai">
-        🧩 <span class="btn-text">Snippets</span>
-      </button>
-
-      <!-- Virtual Serial Monitor button -->
-      <button class="btn btn-serial" on:click={() => dispatch('open-serial')} title="Buka Virtual Serial Terminal & 4-CH Logic Analyzer">
-        📟 <span class="btn-text">Serial</span>
-      </button>
     {:else}
-      <!-- PCB DRC Status button -->
-      <button class="btn btn-erc" on:click={() => dispatch('open-pcb-inspector')} title="Buka DRC & Pengecekan Desain PCB">
+      <button class="btn btn-erc" on:click={() => dispatch('open-pcb-inspector')} title="Buka DRC & Inspector Desain PCB">
         🛡️ <span class="btn-text">DRC</span>
         <span class="badge-erc badge-erc-ok">✓ CAD</span>
       </button>
     {/if}
 
-    <!-- Electronics Engineering Calculator button -->
-    <button class="btn btn-calc" on:click={() => dispatch('open-calc')} title="Kalkulator Teknik Elektronika (LED, Divider, IPC-2152)">
-      🧮 <span class="btn-text">Calc</span>
-    </button>
-
-    <!-- MCU Pinout Cheat Sheet button -->
-    <button class="btn btn-pinout" on:click={() => dispatch('open-pinout')} title="Panduan Pinout & GPIO Cheat Sheet MCU">
-      📌 <span class="btn-text">Pinout</span>
-    </button>
-
-    <!-- Export Dropdown -->
     <div class="dropdown-wrap">
-      <button class="btn btn-pri" on:click={toggleExport} title="Export diagram & fabrikasi">
-        📦 <span class="btn-text">Export</span> <span class="arrow-down">▾</span>
+      <button class="btn btn-tools" class:btn-tools-open={showToolsMenu} on:click={toggleTools} title="Alat Tambahan: CodeGen, Simulator, Serial, Kalkulator, Snippets, Pinout">
+        🧰 <span class="btn-text">Alat &amp; Lab</span> <span class="arrow-down">▾</span>
+      </button>
+      {#if showToolsMenu}
+        <!-- svelte-ignore a11y-click-events-have-key-events a11y-no-static-element-interactions -->
+        <div class="tools-dropdown" on:click|stopPropagation>
+          <div class="tools-dd-head">Alat Rekayasa &amp; Simulasi</div>
+          {#each TOOL_ITEMS as item}
+            <button type="button" class="tools-dd-item" on:click={() => selectToolItem(item)}>
+              <span class="tools-dd-icon">{item.icon}</span>
+              <span class="tools-dd-meta">
+                <span class="tools-dd-title">{item.label}</span>
+                <span class="tools-dd-sub">{item.sub}</span>
+              </span>
+            </button>
+          {/each}
+        </div>
+      {/if}
+    </div>
+
+    <div class="dropdown-wrap">
+      <button class="btn btn-pri" on:click={toggleExport} title="Ekspor Skematik, Netlist, BOM & Fabrikasi">
+        📦 <span class="btn-text">Ekspor</span> <span class="arrow-down">▾</span>
       </button>
       <ExportDropdown show={showExportMenu} on:action={handleExportAction} />
     </div>
 
-    <!-- Toggle Right Inspector Button -->
     <button
       class="nav-toggle-btn"
       on:click={() => dispatch('toggle-right-sidebar')}
       title="Buka/Tutup Panel Properties"
       class:btn-active={showRightSidebar}
     >
-      ⚙️ <span class="nav-toggle-lbl">Properties</span>
+      ⚙️ <span class="nav-toggle-lbl">Panel</span>
     </button>
 
     {#if flashMsg}
@@ -469,18 +485,74 @@
     color: #fff;
   }
 
-  /* Responsive Rules */
-  @media (max-width: 1440px) {
-    .btn-text { display: none; }
-    .shortcut-tag { display: none; }
-    .proj-name-wrap { max-width: 95px; }
-    .nav-toggle-lbl { display: none; }
+  .btn-tools { background: #1e293b; color: #e2e8f0; border: 1px solid #334155; }
+  .btn-tools:hover, .btn-tools.btn-tools-open { background: #334155; color: #38bdf8; border-color: #38bdf8; }
+  .tools-dropdown {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    width: 280px;
+    max-height: 75vh;
+    overflow-y: auto;
+    background: #0f172a;
+    border: 1px solid #334155;
+    border-radius: 10px;
+    padding: 6px;
+    box-shadow: 0 16px 36px rgba(0, 0, 0, 0.6);
+    z-index: 900;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
   }
-  @media (max-width: 768px) {
-    .cad-header { padding: 0 8px; gap: 6px; }
+  .tools-dd-head {
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.7px;
+    color: #64748b;
+    padding: 4px 8px 6px;
+    border-bottom: 1px solid #1e293b;
+    margin-bottom: 4px;
+  }
+  .tools-dd-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 7px 9px;
+    border: none;
+    border-radius: 7px;
+    background: transparent;
+    color: #e2e8f0;
+    text-align: left;
+    cursor: pointer;
+    transition: background 0.12s;
+  }
+  .tools-dd-item:hover { background: #1e293b; color: #38bdf8; }
+  .tools-dd-icon { font-size: 16px; width: 22px; text-align: center; flex-shrink: 0; }
+  .tools-dd-meta { display: flex; flex-direction: column; min-width: 0; }
+  .tools-dd-title { font-size: 12px; font-weight: 600; line-height: 1.25; }
+  .tools-dd-sub { font-size: 10px; color: #94a3b8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .light-cad-header .tools-dropdown { background: #ffffff; border-color: #cbd5e1; box-shadow: 0 12px 28px rgba(0,0,0,0.12); }
+  .light-cad-header .tools-dd-item { color: #0f172a; }
+  .light-cad-header .tools-dd-item:hover { background: #f1f5f9; color: #0284c7; }
+  .light-cad-header .tools-dd-sub { color: #64748b; }
+
+  /* Responsive Rules */
+  @media (max-width: 1120px) {
+    .shortcut-tag { display: none; }
+    .proj-name-wrap { max-width: 90px; }
     .ribbon-menus { display: none; }
   }
-  @media (max-width: 480px) {
+  @media (max-width: 820px) {
+    .btn-text { display: none; }
+    .nav-toggle-lbl { display: none; }
+    .cad-tag { display: none; }
+  }
+  @media (max-width: 600px) {
+    .cad-header { padding: 0 6px; gap: 4px; }
+    .proj-name-wrap { display: none; }
+    .cad-render-btn span { font-size: 11px; }
     .logo-text { display: none; }
   }
 </style>

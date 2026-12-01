@@ -404,17 +404,16 @@
     color: #f1f5f9;
   }
 
-  @media (max-width: 1440px) {
-    .pcb-ribbon { padding: 0 8px; gap: 5px; }
-    .pcb-ribbon-center { gap: 4px; }
-    .pcb-ribbon-right { gap: 4px; }
-    .pcb-tool-lbl { display: none; }
+  @media (max-width: 1120px) {
+    .pcb-ribbon { padding: 0 8px; gap: 5px; scrollbar-width: none; }
+    .pcb-ribbon-center, .pcb-ribbon-right { gap: 4px; }
     .pcb-title-text { display: none; }
     .pcb-select-label { display: none; }
     .pcb-btn { padding: 4px 8px; font-size: 11.5px; }
   }
-  @media (max-width: 768px) {
-    .pcb-btn-text, .pcb-title-text, .pcb-select-label { display: none; }
+  @media (max-width: 860px) {
+    .pcb-tool-lbl, .pcb-btn-text { display: none; }
+    .pcb-tool-btn, .pcb-btn { padding: 5px 7px; }
   }
 </style>
 
