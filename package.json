@@ -8,6 +8,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "start": "vite preview",
+    "check": "npx --yes svelte-check --tsconfig ./jsconfig.json",
     "test": "node --import ./tests/register-alias.mjs --test tests/*.test.mjs"
   },
   "devDependencies": {
