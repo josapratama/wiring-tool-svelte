@@ -8,7 +8,6 @@
   import WokwiModal      from '$lib/components/WokwiModal.svelte'
   import QuickPaletteModal from '$lib/components/QuickPaletteModal.svelte'
   import DialogModal     from '$lib/components/DialogModal.svelte'
-  import Pcb3dViewerModal from '$lib/components/Pcb3dViewerModal.svelte'
   import SerialMonitorModal from '$lib/components/SerialMonitorModal.svelte'
   import BomCostEstimatorModal from '$lib/components/BomCostEstimatorModal.svelte'
 
@@ -727,6 +726,20 @@
     initAutoSave()
     loadTemplate('esp32s3-fi')
   })
+  function handleQuickAction(e) {
+    const act = e.detail
+    if (act === 'erc') showERCModal = true
+    else if (act === 'pcb') setActiveEditorView('pcb')
+    else if (act === 'schematic') setActiveEditorView('schematic')
+    else if (act === '3d') is3dViewerOpen.set(true)
+    else if (act === 'bom') showBomModal = true
+    else if (act === 'serial') isSerialMonitorOpen.set(true)
+    else if (act === 'codegen') showCodeGenModal = true
+    else if (act === 'pinout') showPinoutModal = true
+    else if (act === 'calc') showCalcModal = true
+    else if (act === 'stats') showStats = true
+    else if (act === 'help') showShortcuts = true
+  }
 </script>
 
 <svelte:window on:keydown={onKeyDown} />
@@ -875,12 +888,15 @@
     bind:show={showQuickPalette}
     canvasCenter={canvasRef.getViewCenter?.() || { x: 400, y: 300 }}
     on:added={() => flash('Komponen ditambahkan ke kanvas ✓')}
+    on:action={handleQuickAction}
   />
 
   <DialogModal />
 
   {#if $is3dViewerOpen}
-    <Pcb3dViewerModal onClose={() => is3dViewerOpen.set(false)} />
+    {#await import('$lib/components/Pcb3dViewerModal.svelte') then { default: Pcb3dViewerModal }}
+      <Pcb3dViewerModal onClose={() => is3dViewerOpen.set(false)} />
+    {/await}
   {/if}
 
   {#if $isSerialMonitorOpen}

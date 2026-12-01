@@ -12,6 +12,20 @@
   let query = ''
   let selectedIndex = 0
 
+  const QUICK_ACTIONS = [
+    { isAction: true, actionId: 'erc', id: '>erc', name: 'Electrical Rules Check (ERC)', desc: 'Audit korsleting, power rail & pin konflik', categoryLabel: 'Aksi', categoryIcon: '🩺' },
+    { isAction: true, actionId: 'pcb', id: '>pcb', name: 'Buka PCB Layout Editor', desc: 'Tampilan 2D PCB, ratsnest & autorouter', categoryLabel: 'Aksi', categoryIcon: '🟩' },
+    { isAction: true, actionId: 'schematic', id: '>schematic', name: 'Buka Schematic Editor', desc: 'Kembali ke kanvas skematik wiring', categoryLabel: 'Aksi', categoryIcon: '📐' },
+    { isAction: true, actionId: '3d', id: '>3d', name: 'Buka 3D PCB Viewer', desc: 'Pratinjau papan 3D interaktif (Three.js)', categoryLabel: 'Aksi', categoryIcon: '🧊' },
+    { isAction: true, actionId: 'bom', id: '>bom', name: 'BOM & Cost Estimator', desc: 'Daftar komponen & estimasi biaya LCSC', categoryLabel: 'Aksi', categoryIcon: '🧾' },
+    { isAction: true, actionId: 'serial', id: '>serial', name: 'Serial Monitor / MicroPython REPL', desc: 'Koneksi Web Serial USB ke hardware', categoryLabel: 'Aksi', categoryIcon: '🔌' },
+    { isAction: true, actionId: 'codegen', id: '>codegen', name: 'Code Generator (Arduino / PlatformIO)', desc: 'Hasilkan kode C++ & pin mapping otomatis', categoryLabel: 'Aksi', categoryIcon: '💻' },
+    { isAction: true, actionId: 'pinout', id: '>pinout', name: 'MCU Pinout Cheat Sheet', desc: 'Referensi pin ESP32, Arduino & RP2040', categoryLabel: 'Aksi', categoryIcon: '📌' },
+    { isAction: true, actionId: 'calc', id: '>calc', name: 'Kalkulator Teknik Elektronika', desc: 'Hukum Ohm, LED resistor & pembagi tegangan', categoryLabel: 'Aksi', categoryIcon: '🧮' },
+    { isAction: true, actionId: 'stats', id: '>stats', name: 'Statistik Rangkaian', desc: 'Ringkasan komponen, kabel & daya', categoryLabel: 'Aksi', categoryIcon: '📊' },
+    { isAction: true, actionId: 'help', id: '>help', name: 'Bantuan & Pintasan Keyboard', desc: 'Daftar shortcut & panduan cepat', categoryLabel: 'Aksi', categoryIcon: '❓' },
+  ]
+
   // Flatten all components from categories
   $: allItems = CATEGORIES.flatMap(cat =>
     (cat.items || []).map(item => ({
@@ -21,9 +35,15 @@
     }))
   )
 
-  $: filtered = query.trim() === ''
-    ? allItems.slice(0, 15)
-    : allItems.filter(item => matchComponentSemantic(item, query)).slice(0, 20)
+  $: isActionMode = query.trim().startsWith('>')
+  $: filtered = isActionMode
+    ? QUICK_ACTIONS.filter(a => {
+        const q = query.trim().slice(1).toLowerCase()
+        return !q || a.name.toLowerCase().includes(q) || a.id.toLowerCase().includes(q) || a.desc.toLowerCase().includes(q)
+      })
+    : (query.trim() === ''
+      ? allItems.slice(0, 15)
+      : allItems.filter(item => matchComponentSemantic(item, query)).slice(0, 20))
 
   $: if (filtered.length > 0 && selectedIndex >= filtered.length) {
     selectedIndex = 0
@@ -31,6 +51,11 @@
 
   function selectItem(item) {
     if (!item) return
+    if (item.isAction) {
+      dispatch('action', item.actionId)
+      show = false
+      return
+    }
     pushHistory()
     const comp = addComponent(item.id, canvasCenter.x - (item.width || 140) / 2, canvasCenter.y - (item.height || 100) / 2)
     dispatch('added', comp)
@@ -74,7 +99,7 @@
         <input
           bind:this={searchInput}
           bind:value={query}
-          placeholder="Cari komponen mikrokontroler, sensor, display, dll... (Tekan Enter untuk pasang)"
+          placeholder="Cari komponen atau ketik '>' untuk aksi cepat (mis. >erc, >pcb, >3d)..."
           class="search-input"
         />
         <kbd class="esc-badge">ESC</kbd>

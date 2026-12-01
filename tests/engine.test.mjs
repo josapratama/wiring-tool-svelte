@@ -13,6 +13,11 @@ import {
   exportToKiCadPcb,
 } from "../src/lib/engine/pcb-engine.js";
 import { generatePinCode } from "../src/lib/engine/codegen.js";
+import { runERC, calculatePowerBudget } from "../src/lib/engine/erc.js";
+import { routeWire, snap } from "../src/lib/engine/geometry.js";
+import { matchComponentSemantic } from "../src/lib/data/search-semantic.js";
+import { CATEGORIES } from "../src/lib/data/components-db.js";
+import { TEMPLATES } from "../src/lib/store/templates.js";
 
 test("pcb-engine unit conversions, grid snapping, and DisjointSet", () => {
   const px = mm2px(10);
@@ -64,4 +69,22 @@ test("codegen generates valid Arduino pin definitions", () => {
   const code = generatePinCode([{ id: "u1", type: "esp32", label: "ESP32" }], []);
   assert.equal(typeof code, "object");
   assert.ok(code !== null && Object.keys(code).length > 0);
+});
+
+test("erc, geometry, semantic search, components-db, and templates work", () => {
+  const erc = runERC([{ id: "u1", type: "esp32", label: "ESP32" }], []);
+  assert.equal(typeof erc, "object");
+  assert.ok(erc !== null);
+
+  const budget = calculatePowerBudget([{ id: "u1", type: "esp32" }, { id: "d1", type: "led" }]);
+  assert.equal(typeof budget, "object");
+
+  assert.equal(snap(23, 20), 20);
+  const routed = routeWire({ x: 0, y: 0 }, { x: 100, y: 80 }, 0, "direct");
+  assert.ok(Array.isArray(routed.pts) && routed.pts.length >= 2);
+  assert.ok(typeof routed.d === "string" && routed.d.startsWith("M "));
+
+  assert.ok(CATEGORIES.length >= 8);
+  assert.ok(Object.keys(TEMPLATES).length >= 2);
+  assert.ok(matchComponentSemantic({ id: "esp32", name: "ESP32 DevKit", desc: "WiFi MCU" }, "esp32"));
 });

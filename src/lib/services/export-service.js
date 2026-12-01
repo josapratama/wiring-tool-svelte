@@ -5,6 +5,7 @@
 import JSZip from 'jszip'
 import { generatePlatformIOProject } from '$lib/engine/codegen.js'
 import { generateWokwiDiagram } from '$lib/engine/wokwi.js'
+import { showAlert } from '$lib/store/dialog.js'
 
 export function downloadFile(content, filename, mime, isDataUrl = false) {
   const a = document.createElement('a')
@@ -124,7 +125,7 @@ export function exportFabricationDocPack({
 }) {
   const printWin = window.open('', '_blank')
   if (!printWin) {
-    alert('Browser memblokir pop-up. Izinkan pop-up untuk mencetak Dokumen Fabrikasi PDF.')
+    showAlert('Pop-up Diblokir', 'Browser memblokir pop-up. Izinkan pop-up untuk mencetak Dokumen Fabrikasi PDF.')
     return false
   }
 
