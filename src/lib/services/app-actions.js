@@ -177,8 +177,9 @@ export function createAppActions({ getProjectName, setProjectName, getCanvasRef,
 
   function openSimulatorLab() {
     try {
-      const pinCode = generatePinCode($compsStore(), $wiresStore(), getProjectName())
-      const wokwiObj = generateWokwiDiagram($compsStore(), $wiresStore(), getProjectName())
+      const { components, wires } = mergedData()
+      const pinCode = generatePinCode(components, wires, getProjectName())
+      const wokwiObj = generateWokwiDiagram(components, wires, getProjectName())
       const data = {
         project: getProjectName(),
         code: pinCode.sketch || pinCode.cpp,

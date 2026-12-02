@@ -533,8 +533,27 @@ export function addWire(wire) {
   return w;
 }
 
+export function suggestWireColorForLabel(label) {
+  const s = String(label ?? "").trim().toUpperCase();
+  if (!s) return null;
+  if (s === "GND" || s.includes("GROUND")) return "#334155";
+  if (s.includes("12V") || s.includes("VMAIN")) return "#a855f7";
+  if (s === "VCC" || s.includes("5V")) return "#ef4444";
+  if (s.includes("3V3") || s.includes("3.3V")) return "#f97316";
+  if (s.includes("SDA")) return "#38bdf8";
+  if (s.includes("SCL")) return "#facc15";
+  if (s === "TX" || s.endsWith("_TX")) return "#22c55e";
+  if (s === "RX" || s.endsWith("_RX")) return "#10b981";
+  return null;
+}
+
 export function updateWire(id, patch) {
-  wires.update((ws) => ws.map((w) => (w.id === id ? { ...w, ...patch } : w)));
+  const nextPatch = { ...patch };
+  if (patch.label !== undefined && patch.color === undefined) {
+    const autoCol = suggestWireColorForLabel(patch.label);
+    if (autoCol) nextPatch.color = autoCol;
+  }
+  wires.update((ws) => ws.map((w) => (w.id === id ? { ...w, ...nextPatch } : w)));
 }
 
 export function removeWire(id) {

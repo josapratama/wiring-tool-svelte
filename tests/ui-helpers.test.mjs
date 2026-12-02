@@ -4,7 +4,7 @@ import { get } from 'svelte/store'
 import { computeProbeHover, computeHighlightedWires, computeRubberBandSelection, parseResistanceOhms } from '../src/lib/engine/canvas-probes.js'
 import { findNearestE12, LED_PRESETS } from '../src/lib/engine/calc-helpers.js'
 import { syncPcbComponentsList, generateProjectSilkscreenStamp } from '../src/lib/engine/pcb/sync-components.js'
-import { pcbModalRequest, autoSaveStatus, sheets, activeSheetId, addSheet, switchSheet, renameSheet, deleteSheet, pushHistory, jumpToHistorySteps, clearHistoryStack, historyMeta, getDiagram, loadDiagram, getAllSheetsMerged, getNetlist, jumpToOffSheetTarget, findOffSheetTargetName, addComponent, alignComponents, distributeComponents, components } from '../src/lib/store/diagram.js'
+import { pcbModalRequest, autoSaveStatus, sheets, activeSheetId, addSheet, switchSheet, renameSheet, deleteSheet, pushHistory, jumpToHistorySteps, clearHistoryStack, historyMeta, getDiagram, loadDiagram, getAllSheetsMerged, getNetlist, jumpToOffSheetTarget, findOffSheetTargetName, addComponent, alignComponents, distributeComponents, components, suggestWireColorForLabel } from '../src/lib/store/diagram.js'
 
 test('computeProbeHover reports power rails, GND, and passive drop voltages', () => {
   const comps = [
@@ -137,4 +137,11 @@ test('off-sheet portal jump switches to matching sheet', () => {
 
   switchSheet(s1)
   deleteSheet(s2)
+})
+
+test('suggestWireColorForLabel maps standard rails and bus signals', () => {
+  assert.equal(suggestWireColorForLabel('5V'), '#ef4444')
+  assert.equal(suggestWireColorForLabel('GND'), '#334155')
+  assert.equal(suggestWireColorForLabel('I2C_SDA'), '#38bdf8')
+  assert.equal(suggestWireColorForLabel('CUSTOM_SIG'), null)
 })

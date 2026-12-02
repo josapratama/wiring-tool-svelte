@@ -1,7 +1,7 @@
 <script>
   import '$lib/styles/modals/bom-modal.css'
   import { createEventDispatcher } from 'svelte'
-  import { components, wires } from '$lib/store/diagram.js'
+  import { components, sheets, getAllSheetsMerged } from '$lib/store/diagram.js'
   import { generateGerberRS274X } from '$lib/engine/pcb-engine.js'
 
   export let show = false
@@ -49,7 +49,8 @@
   }
 
   // ── Reactive BOM Generation ──
-  $: bomList = generateBom($components)
+  $: bomComponents = ($components, $sheets.length > 1) ? getAllSheetsMerged().components : $components
+  $: bomList = generateBom(bomComponents)
   $: bomTotalParts = bomList.reduce((acc, row) => acc + row.qty, 0)
   $: bomUniqueItems = bomList.length
 
