@@ -17,9 +17,15 @@
     selection,
     components as compsStore,
     wires as wiresStore,
+    sheets,
+    getAllSheetsMerged,
     is3dViewerOpen,
     isSerialMonitorOpen
   } from '$lib/store/diagram.js'
+
+  $: mergedData = ($compsStore, $wiresStore, $sheets.length > 1)
+    ? getAllSheetsMerged()
+    : { components: $compsStore, wires: $wiresStore }
 
   export let showStats = false
   export let statsData = {}
@@ -61,8 +67,8 @@
   }}
 />
 
-<CodeGenModal bind:show={showCodeGenModal} components={$compsStore} wires={$wiresStore} {projectName} />
-<WokwiModal bind:show={showWokwiModal} components={$compsStore} wires={$wiresStore} {projectName} />
+<CodeGenModal bind:show={showCodeGenModal} components={mergedData.components} wires={mergedData.wires} {projectName} />
+<WokwiModal bind:show={showWokwiModal} components={mergedData.components} wires={mergedData.wires} {projectName} />
 
 <QuickPaletteModal
   bind:show={showQuickPalette}

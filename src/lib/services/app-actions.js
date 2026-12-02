@@ -3,7 +3,8 @@ import {
   loadDiagram, getDiagram, getNetlist, getBOM,
   components as compsStore, wires as wiresStore,
   sheetConfig, pcbBoardConfig, copperTraces as tracesStore, pcbVias as viasStore,
-  addComponent, addWire, pushHistory, activeEditorView, setActiveEditorView, pcbModalRequest
+  addComponent, addWire, pushHistory, activeEditorView, setActiveEditorView, pcbModalRequest,
+  sheets, getAllSheetsMerged
 } from '$lib/store/diagram.js'
 import {
   exportDiagramSvg, exportDiagramPng, exportNetlistCsv,
@@ -35,6 +36,7 @@ export function createAppActions({ getProjectName, setProjectName, getCanvasRef,
   const $boardConfigStore = () => get(pcbBoardConfig)
   const $tracesStore = () => get(tracesStore)
   const $viasStore = () => get(viasStore)
+  const mergedData = () => (get(sheets).length > 1 ? getAllSheetsMerged() : { components: $compsStore(), wires: $wiresStore() })
 
   function insertCircuitSnippet(snippet) {
     if (!snippet || !snippet.components) return
@@ -131,7 +133,7 @@ export function createAppActions({ getProjectName, setProjectName, getCanvasRef,
   }
 
   function exportNetlist() {
-    const nets = getNetlist()
+    const nets = getNetlist({ merged: get(sheets).length > 1 })
     if (!nets || !nets.length) { flash('⚠ Belum ada koneksi', '#f59e0b'); return }
     const file = exportNetlistCsv(nets, getProjectName())
     if (file) flash(`Netlist exported (${nets.length} nets) ✓`)
@@ -193,10 +195,11 @@ export function createAppActions({ getProjectName, setProjectName, getCanvasRef,
   async function handleExportPlatformIO() {
     try {
       flash('Sedang memaketkan proyek PlatformIO...')
+      const { components, wires } = mergedData()
       const filename = await exportPlatformIOProjectZip({
         projectName: getProjectName(),
-        components: $compsStore(),
-        wires: $wiresStore()
+        components,
+        wires
       })
       flash(`📦 Proyek PlatformIO berhasil diunduh: ${filename} ✓`)
     } catch (err) {
@@ -207,10 +210,11 @@ export function createAppActions({ getProjectName, setProjectName, getCanvasRef,
 
   function handleExportKiCadSchematic() {
     try {
+      const { components, wires } = mergedData()
       const filename = exportToKiCadSchematic({
         projectName: getProjectName(),
-        components: $compsStore(),
-        wires: $wiresStore(),
+        components,
+        wires,
         sheetConfig: $sheetConfig()
       })
       flash(`🔷 File KiCad Skematik berhasil diunduh: ${filename} ✓`)
@@ -222,10 +226,11 @@ export function createAppActions({ getProjectName, setProjectName, getCanvasRef,
 
   function handleExportMarkdownGuide() {
     try {
+      const { components, wires } = mergedData()
       const filename = exportMarkdownWiringGuide({
         projectName: getProjectName(),
-        components: $compsStore(),
-        wires: $wiresStore()
+        components,
+        wires
       })
       flash(`📝 Panduan pengkabelan Markdown diunduh: ${filename} ✓`)
     } catch (err) {
@@ -235,10 +240,11 @@ export function createAppActions({ getProjectName, setProjectName, getCanvasRef,
   }
 
   function handleExportDocPack() {
+    const { components, wires } = mergedData()
     exportFabricationDocPack({
       projectName: getProjectName(),
-      components: $compsStore(),
-      wires: $wiresStore(),
+      components,
+      wires,
       sheetConfig: $sheetConfig(),
       pcbBoardConfig: $boardConfigStore(),
       copperTraces: $tracesStore(),
