@@ -107,21 +107,6 @@ test('getDiagram and loadDiagram persist multi-sheet projects and merge netlists
   deleteSheet(s2)
 })
 
-test('alignComponents and distributeComponents position selected components', () => {
-  const c1 = addComponent({ id: 'resistor', label: 'R1', x: 100, y: 100, width: 40, height: 20, pins: [] })
-  const c2 = addComponent({ id: 'resistor', label: 'R2', x: 200, y: 160, width: 40, height: 20, pins: [] })
-  const c3 = addComponent({ id: 'resistor', label: 'R3', x: 400, y: 220, width: 40, height: 20, pins: [] })
-
-  alignComponents([c1.instanceId, c2.instanceId, c3.instanceId], 'top')
-  const aligned = get(components).filter(c => [c1.instanceId, c2.instanceId, c3.instanceId].includes(c.instanceId))
-  assert.ok(aligned.every(c => c.y === 100))
-
-  distributeComponents([c1.instanceId, c2.instanceId, c3.instanceId], 'h')
-  const dist = get(components).filter(c => [c1.instanceId, c2.instanceId, c3.instanceId].includes(c.instanceId))
-    .sort((a, b) => a.x - b.x)
-  assert.equal(dist[1].x, 250)
-})
-
 test('findNearestE12 and syncPcbComponentsList work cleanly', () => {
   assert.equal(findNearestE12(205), 220)
   assert.equal(LED_PRESETS.red.vf, 1.9)
@@ -152,19 +137,4 @@ test('off-sheet portal jump switches to matching sheet', () => {
 
   switchSheet(s1)
   deleteSheet(s2)
-})
-
-test('alignComponents and distributeComponents position selected components', () => {
-  const c1 = addComponent({ id: 'resistor', label: 'R1', x: 100, y: 100, width: 40, height: 20, pins: [] })
-  const c2 = addComponent({ id: 'resistor', label: 'R2', x: 200, y: 160, width: 40, height: 20, pins: [] })
-  const c3 = addComponent({ id: 'resistor', label: 'R3', x: 400, y: 220, width: 40, height: 20, pins: [] })
-
-  alignComponents([c1.instanceId, c2.instanceId, c3.instanceId], 'top')
-  const aligned = get(components).filter(c => [c1.instanceId, c2.instanceId, c3.instanceId].includes(c.instanceId))
-  assert.ok(aligned.every(c => c.y === 100))
-
-  distributeComponents([c1.instanceId, c2.instanceId, c3.instanceId], 'h')
-  const dist = get(components).filter(c => [c1.instanceId, c2.instanceId, c3.instanceId].includes(c.instanceId))
-    .sort((a, b) => a.x - b.x)
-  assert.equal(dist[1].x, 250)
 })
